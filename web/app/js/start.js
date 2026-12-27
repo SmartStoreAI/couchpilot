@@ -4,6 +4,7 @@
 const TABS = ["remote", "ask", "setup", "search"];
 let from = "remote";
 function tab(name) {
+  if (name !== "remote" && $("tvs").asked && $("tvs").named) closeTVs(); // only looked
   if (name !== "search") from = name;
   else {
     const b = document.querySelector(`#tabs [data-tab=${from}]`);

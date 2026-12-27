@@ -16,7 +16,7 @@ class Question:
         self.asked_by = (
             asked_by  # somebody else's agent; None is Spudnik, whose questions stand in the chat
         )
-        self.yes = False
+        self.yes: bool | None = None  # nobody has answered
         self.settled = threading.Event()
 
     def answer(self, yes: bool) -> None:
@@ -30,8 +30,9 @@ class Questions:
 
     def ask(
         self, label: str, asked_by: str | None, show: Callable[[Question | None], None]
-    ) -> bool:
-        """True only for a tap on Yes. `show` puts the question up, and with None takes it down again."""
+    ) -> bool | None:
+        """True only for a tap on Yes, None when nobody answered. `show` puts the question up, and with None
+        takes it down again."""
         question = Question(label, asked_by)
         self.open[question.id] = question
         try:
@@ -53,8 +54,14 @@ class Questions:
             question.settled.set()
 
     def for_the_front(self) -> dict | None:
-        """The one the page shows wherever the person is: an outside agent's, under its own name."""
+        """The one the page shows wherever the person is: an outside agent's, under its own name. Spudnik's too, marked
+        as `chat`: it stands in the chat, so the page leaves it out there."""
         for question in list(self.open.values()):
-            if question.asked_by and not question.settled.is_set():
-                return {"id": question.id, "label": f"{question.asked_by}: {question.label}"}
+            if not question.settled.is_set():
+                who = question.asked_by or "Spudnik"
+                about: dict[str, str | bool] = {
+                    "id": question.id,
+                    "label": f"{who}: {question.label}",
+                }
+                return about if question.asked_by else {**about, "chat": True}
         return None

@@ -13,11 +13,10 @@ import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, TypeVar
+from typing import Any
 from urllib.parse import quote, urlsplit
 
 from .. import doctor, journal, store
-from ..browser import hands
 from ..browser.sites import saved_site, set_note
 from ..catalogue import titles
 from ..control.apps import APPS, open_command, search_command, view_command, youtube
@@ -29,8 +28,6 @@ from ..words import UNSAFE, clock, complain, plain
 from . import senses
 from .outside import QUIET, may
 from .tools import TOOLS
-
-T = TypeVar("T")
 
 Blocks = str | list[str | dict]  # what a tool gives back: text, or text and pictures
 LOUD = 40  # the volume needs the very number said by a person to go past this
@@ -128,9 +125,7 @@ class Toolbox:
         if not s or s["state"] not in ("playing", "buffering"):
             return
         now = plain(s["title"] or "what is on")
-        if not self.couch.confirm(f"Play {plain(what)} instead of {now}?"):
-            problem = "The viewer declined that action"
-            raise Refusal("not_confirmed", problem, "Suggest it for later instead.")
+        self.couch.must_agree(f"Play {plain(what)} instead of {now}?")
 
     # --- seeing and hearing ---
     def status(self) -> str:
@@ -174,6 +169,11 @@ class Toolbox:
         try:
             shot = senses.image(self.couch.screen())
         except Refusal as r:
+            if r.code == "tv_unreachable" and self.couch.access.was_on():
+                return about + (
+                    " The TV did not answer when asked for its screen, though Screen Access has worked before. It may "
+                    "be asleep, or debugging was turned off on it. Go by the app's name and what the person sees."
+                )
             if r.code in ("missing_tool", "tv_unreachable"):
                 return about + (
                     " The TV's screen cannot be read, because Screen Access is not set up. Tell the person: "
@@ -233,9 +233,7 @@ class Toolbox:
         choose: list[str] | None = None,
     ) -> str:
         self.ask_to_replace(title)
-        done = self.past_check(
-            url, lambda: self.couch.playback.start(title, url, file, at, choose=choose)
-        )
+        done = self.couch.playback.start(title, url, file, at, choose=choose)
         return self.couch.context(done["tv"]) + ". Now on the TV."
 
     def sleep_timer(self, minutes: float) -> str:
@@ -272,31 +270,13 @@ class Toolbox:
 
     def browse(self, url: str) -> str:
         self.couch.playback.allowed(url)
-        page = self.past_check(url, lambda: self.couch.playback.read(url))
+        page = self.couch.playback.past_check(url, lambda: self.couch.playback.read(url))
         links = "\n".join(f"- {text} | {to}" for text, to in page.get("links", [])[:120])
         text = f"{page.get('title')}\n{page.get('desc', '')}\n\n{page.get('text', '')[:4000]}"
         # A page cannot close the tag that marks its words as a page's.
         inside = f"{text}\n\nLinks:\n{links}".replace("<", "\u2039")
         address = quote(str(page.get("url")), safe=":/?&=%#")
         return f'<page url="{address}">\n{inside}\n</page>'
-
-    def past_check(self, url: str | None, work: Callable[[], T]) -> T:
-        """Does it, and when the site wants to see a person first, asks for them: a window opens on the Mac, and this
-        goes on by itself once they have passed the check there."""
-        try:
-            return work()
-        except Refusal as r:
-            if r.code != "human_check" or not url or self.couch.guest():
-                raise
-            self.couch.chat.attach(doing="human")
-            if hands.let_person_pass(self.couch.bridge, url):
-                self.couch.chat.attach(doing="browse")
-                return work()
-            hint = (
-                "A window with that site is open on their Mac. Ask them to tick the box there and then say done. "
-                "Never offer to tick it."
-            )
-            raise Refusal(r.code, r.message, hint) from r
 
     def history(self) -> str:
         rows = [
@@ -308,7 +288,9 @@ class Toolbox:
     # --- what he keeps ---
     def site_note(self, site: str, note: str) -> str:
         saved = self.couch.playback.allowed("https://" + site)
-        set_note(saved["host"], UNSAFE.sub(" ", note)[:300])
+        if saved.get("theirs"):
+            return f"They wrote the note on this site themselves, so it stays: {saved['note']}"
+        set_note(saved["host"], note)
         return "kept"
 
     def remember(self, note: str) -> str:
@@ -367,8 +349,8 @@ class Toolbox:
                 time.sleep(0.6)
                 app = couch.front()[1]
                 # Shops, settings and anything unknown: a person presses OK there, not a page the agent has read.
-                if app not in PLAYERS and not couch.confirm(f"Press OK on the TV, in {app}?"):
-                    raise Refusal("not_confirmed", "The viewer declined pressing OK")
+                if app not in PLAYERS:
+                    couch.must_agree(f"Press OK on the TV, in {app}?")
             couch.still_wanted()
             couch.press_key(key)
         time.sleep(1.2)
@@ -400,8 +382,7 @@ class Toolbox:
         hdr = picture.kind()
         # One yes covers this list and nothing else: what is done afterwards is `plan`, and no key is pressed on the TV.
         changes = ", ".join(f"{NAMES[what]}: {value}" for what, value in plan.items())
-        if not self.couch.confirm("Change the TV's picture? " + changes.capitalize()):
-            raise Refusal("not_confirmed", "The viewer declined the picture change")
+        self.couch.must_agree("Change the TV's picture? " + changes.capitalize())
         self.couch.still_wanted()
         done = "Done. " if picture.apply(plan, hdr) else "It was already set that way. "
         return f"{done}The picture is now {json.dumps(picture.now())} `undo` puts it back."
@@ -434,6 +415,9 @@ class Toolbox:
             )
         self.couch.still_wanted()
         self.couch.lineup.set(name, good)
+        if self.couch.lineup.at < 0:
+            why = "; ".join(f"{s['title']}: {s.get('trouble', 'did not start')}" for s in good)
+            raise Refusal("no_stream", "None of them would play", why[:400])
         left_out = f" Left out: {', '.join(b['title'] for b in bad)}." if bad else ""
         return f"Playing. {len(good)} in the lineup.{left_out}"
 
@@ -450,15 +434,18 @@ class Toolbox:
         couch.still_wanted()
         if name == "night":
             hours = {"from": start, "to": end}
-            if couch.night.loosened_by(on, ceiling, hours) and not couch.confirm(
-                "Loosen Neighbor Mode?"
-            ):
-                raise Refusal("not_confirmed", "The viewer declined that action")
+            if couch.night.loosened_by(on, ceiling, hours):
+                couch.must_agree("Loosen Neighbor Mode?")
             couch.night.set(on=on, ceiling=ceiling, **hours)
             return json.dumps(couch.night.view())
         if name == "party":
             couch.party.begin() if on else couch.party.end()
         elif name == "captions":
+            if on and not senses.source(couch.state()):
+                problem = "Captions need a video that CouchPilot plays"
+                raise Refusal(
+                    "nothing_playing", problem, "Apps on the TV have captions of their own."
+                )
             couch.captions.start(language) if on else couch.captions.stop()
         else:
             couch.gallery.start() if on else couch.gallery.stop()

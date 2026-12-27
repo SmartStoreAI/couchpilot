@@ -439,6 +439,7 @@ static NSString *trimmed(NSString *s) {
     }
     [window setFrameAutosaveName:@"remote"];
     [window makeKeyAndOrderFront:nil];
+    [window orderFrontRegardless]; // asked for, so above the other windows
     [window makeFirstResponder:web];
     if (!up)
         [self open:NO];

@@ -29,6 +29,7 @@ class Gallery:
         self.count, self.last = 0, 0.0
 
     def start(self) -> None:
+        minds.must_be_ready()
         self.on, self.count, self.quips = True, 0, []
         self.last = time.time() - EVERY + FIRST
 

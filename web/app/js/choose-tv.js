@@ -19,21 +19,23 @@ async function chooseTV(asked) {
   $("tvnote").textContent = list.length
     ? "Select a TV that's powered on with Google Cast built in."
     : "No TVs found. Make sure your TV is on and on the same Wi-Fi.";
+  $("tvcancel").hidden = !asked || !$("tvs").named;
   $("tvlist").replaceChildren(
     ...(list.length ? list : [{ name: "Scan Again" }]).map(t => {
       const li = el("li"),
         b = el("button", "item"),
         s = el("span");
-      s.append(el("b", "", t.name), el("span", "t13 t2", t.model || ""));
+      s.append(
+        el("b", "", t.name),
+        el("span", "t13 t2", [t.chosen && "In use", t.model].filter(Boolean).join(" · ")),
+      );
       b.append(s);
       b.onclick = async () => {
         if (!list.length) return chooseTV(asked);
         say(`Connecting to ${t.name}…`, true);
         try {
           await api("/api/tvs", { name: t.name });
-          box.asked = false;
-          box.hidden = true;
-          $("pad").hidden = false;
+          closeTVs();
           say("");
         } catch (e) {
           say(e.message);
@@ -44,3 +46,9 @@ async function chooseTV(asked) {
     }),
   );
 }
+function closeTVs() {
+  $("tvs").asked = false;
+  $("tvs").hidden = true;
+  $("pad").hidden = false;
+}
+$("tvcancel").onclick = closeTVs;

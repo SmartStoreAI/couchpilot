@@ -59,9 +59,43 @@
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   font-size: 19px;
   letter-spacing: -0.025em;
+}
+/* too long for its place: it glides to its end and back, so that the episode can be read too */
+#title span {
+  display: inline-block;
+}
+#title.runs {
+  margin-left: -8px;
+  mask-image: linear-gradient(90deg, #0000, #000 8px, #000 calc(100% - 20px), #0000);
+}
+#title.runs span {
+  padding: 0 20px 0 8px;
+  animation: glide var(--takes) ease-in-out infinite;
+}
+@keyframes glide {
+  0%,
+  14% {
+    transform: none;
+  }
+  56%,
+  74% {
+    transform: translateX(var(--by));
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #title,
+  #title.runs {
+    white-space: normal;
+    mask-image: none;
+  }
+  #title.runs span {
+    animation: none;
+  }
 }
 #now.slim #title {
   font-size: 16px;
@@ -265,4 +299,40 @@ input[type="range"]::-webkit-slider-thumb {
 .pill.ink {
   background: var(--ink);
   color: var(--on-ink);
+}
+/* the i: what this is, and nothing else happens */
+#aboutscene {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+#aboutscene[hidden] {
+  display: none;
+}
+#aboutname {
+  margin: 0 0 14px;
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  outline: 0;
+}
+#aboutrows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px 20px;
+  margin: 0 0 20px;
+}
+#aboutrows dt {
+  color: var(--text2);
+}
+#aboutrows dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }

@@ -194,7 +194,10 @@ def repair(couch, what: str) -> str:
         case "restart_chrome":
             ask_first(couch, "Quit and reopen Chrome on the Mac?")
             quit_ = 'tell application "Google Chrome" to quit'
-            subprocess.run(["/usr/bin/osascript", "-e", quit_], capture_output=True, timeout=30)
+            r = subprocess.run(["/usr/bin/osascript", "-e", quit_], capture_output=True, timeout=30)
+            if r.returncode:
+                where = "On the Mac: System Settings → Privacy & Security → Automation → CouchPilot → Google Chrome."
+                raise Refusal("app_failed", "CouchPilot may not quit Chrome", where)
             time.sleep(3)
             couch.bridge.chrome.seen = 0
     return open_chrome(couch)
@@ -222,8 +225,7 @@ def reconnect(couch) -> str:
 
 
 def ask_first(couch, question: str) -> None:
-    if not couch.confirm(question):
-        raise Refusal("not_confirmed", "The viewer declined that action")
+    couch.must_agree(question)
 
 
 def open_chrome(couch) -> str:

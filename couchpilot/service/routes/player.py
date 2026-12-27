@@ -31,6 +31,7 @@ def state(app: App, request: Request) -> Any:
         "tv": on_tv(tv) if tv else None,
         "name": settings.env("TV_NAME"),
         "asks": couch.questions.for_the_front(),
+        "on_mac": couch.on_mac,
         "broke": broke and {k: broke[k] for k in ("title", "position")},
         "remote": couch.clicker.status(),
         "deck": couch.deck.view(tv.snapshot()["url"]) if tv else None,

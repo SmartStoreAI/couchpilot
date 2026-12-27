@@ -27,11 +27,13 @@ T = TypeVar("T")
 class Tab:
     """A page of ours that nobody sees, closed again whatever happens."""
 
-    def __init__(self, bridge: Bridge, url: str, chrome: bool = False):
-        self.bridge, self.url, self.chrome = bridge, url, chrome
+    def __init__(self, bridge: Bridge, url: str, chrome: bool = False, adverts: bool = False):
+        self.bridge, self.url, self.chrome, self.adverts = bridge, url, chrome, adverts
 
     def __enter__(self) -> "Tab":
-        self.id = self.bridge.call("open", url=self.url, chrome=self.chrome)["tab"]
+        self.id = self.bridge.call("open", url=self.url, chrome=self.chrome, adverts=self.adverts)[
+            "tab"
+        ]
         self.own = isinstance(self.id, str)
         return self
 
@@ -79,7 +81,10 @@ class Tab:
         if check:
             host = urlsplit(self.url).hostname
             problem = f"{host} is checking that a person is visiting"
-            raise Refusal("human_check", problem, "Only a person can pass it, on the Mac.")
+            hint = (
+                "Open the site once with Settings → Websites → Sign In, and pass the check there."
+            )
+            raise Refusal("human_check", problem, hint)
 
     def awake(self) -> bool:
         """Lets the page run as if someone were looking at it. With the Mac locked, or the window covered, Chrome calls
@@ -121,14 +126,26 @@ class Tab:
         )
 
 
-def in_tab(bridge: Bridge, url: str, work: Callable[[Tab], T]) -> T:
-    """In our own browser; where that is a stranger, in the owner's Chrome, if it is there."""
+def in_tab(bridge: Bridge, url: str, work: Callable[[Tab], T], player: bool = False) -> T:
+    """In our own browser; where that is a stranger, in the owner's Chrome, if it is there. `player`: it is about the
+    page's video."""
     site = saved_site(url) or {}
     chrome = bridge.chrome.answers(GONE)
     if not (chrome and site.get("host") in bridge.in_chrome and not site.get("signed_in")):
         try:
-            with Tab(bridge, url) as tab:
-                return work(tab)
+            try:
+                with Tab(bridge, url) as tab:
+                    return work(tab)
+            except Refusal as r:
+                if (
+                    not player
+                    or r.code not in ("no_stream", "signed_out")
+                    or not bridge.adverts.file()
+                ):
+                    raise
+                # Some players do not start when their adverts are missing. Then the page may have them.
+                with Tab(bridge, url, adverts=True) as tab:
+                    return work(tab)
         except Refusal as r:
             if r.code not in ("signed_out", "human_check") or not chrome:
                 raise
@@ -138,8 +155,9 @@ def in_tab(bridge: Bridge, url: str, work: Callable[[Tab], T]) -> T:
     return done
 
 
-def let_person_pass(bridge: Bridge, url: str, wait: float = 85) -> bool:
-    """Opens the site in a window on the Mac, where the person passes its check. True once they have."""
+def let_person_pass(bridge: Bridge, url: str, wait: float = 170) -> bool | None:
+    """Opens the site in a window on the Mac, where the person passes its check. True once they have, False when they
+    closed it, None when it is still open after `wait` seconds."""
     site = saved_site(url)
     if not site:
         return False
@@ -210,7 +228,7 @@ def play(
         time.sleep(1.2)  # the page's other streams, so the main one can be told from an advert
         return tab.do("streams")
 
-    return in_tab(bridge, url, playing)
+    return in_tab(bridge, url, playing, player=True)
 
 
 def press_button(tab: Tab, name: str) -> None:

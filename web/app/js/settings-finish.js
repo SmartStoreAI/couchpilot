@@ -8,6 +8,10 @@ async function ready(quiet) {
   } catch {
     return;
   }
+  if (mindless !== (r.mind !== "ready")) {
+    mindless = !mindless;
+    if (!talk.messages.length) show();
+  }
   const steps = [
       ["tv", "Select your TV", "Make sure your TV is turned on", () => chooseTV(true)],
       [

@@ -85,6 +85,8 @@ class Couch:
         self.shelf, self.backdrop, self.tools = Shelf(), Backdrop(), Toolbox(self)
         self.chat = Chat(self)
         self.access = ScreenAccess(self.host)
+        # {host, label}: a site's check that waits for the person, for every phone to show
+        self.on_mac: dict | None = None
         (settings.state_dir() / "shots").mkdir(exist_ok=True)
 
     def host(self) -> str:
@@ -288,7 +290,7 @@ class Couch:
             self.still_wanted()
             self.chat.attach(**extra)
 
-    def confirm(self, label: str) -> bool:
+    def confirm(self, label: str) -> bool | None:
         """Ask on the phone, and wait for the tap. Reading a page can never stand in for it."""
         guest = self.guest()
 
@@ -296,6 +298,15 @@ class Couch:
             self.show(confirm=question and {"id": question.id, "label": question.label})
 
         return self.questions.ask(label, guest["name"] if guest else None, show)
+
+    def must_agree(self, label: str) -> None:
+        """Goes on only after a Yes. Whoever asked is told whether it was a No or no answer at all."""
+        said = self.confirm(label)
+        if said is None:
+            problem = "Nobody answered the question on the phone"
+            raise Refusal("not_confirmed", problem, "Say so, and offer to ask again.")
+        if not said:
+            raise Refusal("not_confirmed", "They said no")
 
 
 class SleepTimer:

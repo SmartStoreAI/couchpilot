@@ -172,5 +172,8 @@ def adb(*args: str, host: str, binary: bool = False, timeout: float = 20) -> str
     except subprocess.TimeoutExpired as e:
         raise Refusal("tv_unreachable", "TV didn't respond to the debugging connection") from e
     if r.returncode:
+        if store.read(MEMORY, {}).get("on"):
+            hint = "Check that it is on, and that debugging is still turned on in its settings."
+            raise Refusal("tv_unreachable", "Your TV didn't answer", hint)
         raise Refusal("tv_unreachable", "Screen Access is off on your TV", SET_UP)
     return r.stdout if binary else r.stdout.decode("utf-8", "replace").replace("\r", "")

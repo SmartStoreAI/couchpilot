@@ -85,6 +85,7 @@ class Captions:
         self.heard: dict[int, senses.Lines] = {}  # pieces that are written down
 
     def start(self, language: str | None = None) -> None:
+        minds.must_be_ready()
         name = re.sub(r"[^\w ()-]", "", str(language or "English"))[:30]
         self.language, self.trouble = name or "English", None
         self.lines, self.done = {}, set()

@@ -17,7 +17,7 @@ Open **Settings** and complete **Finish Setup**. If macOS asks for access to you
 | **Chrome extension** (optional) | Install it to cast from Chrome |
 | **Screen Access** (optional) | Let Spudnik see the TV's screen. See below |
 
-- To add a website: **Settings > Websites**. Press **Sign In** if it needs an account.
+- To add a website: **Settings > Websites**. Press **Sign In** if it needs an account. Add a note to tell Spudnik how the site works, for example "Use server 2".
 - AI use counts towards your own plan. Claude also accepts an Anthropic API key.
 - For sites that use **Sign in with Google**: sign in to the site in Chrome, then choose **Use Chrome Sign-In**.
 
@@ -112,6 +112,8 @@ Create a key for Claude Code, Codex, Antigravity or any MCP agent under **Settin
 | Problem | Fix |
 |---|---|
 | **Video stopped** | Wait a few seconds. Then press **Resume**, or ask Spudnik to fix it |
+| **A site asks if you are human** | Tap its box in the picture on your phone, or in the window on your Mac. Spudnik continues by himself |
+| **A site has no video, or shows ads** | Ads are blocked automatically. If a player needs them, Spudnik opens the page again without blocking |
 | **Phone can't turn on the TV** | On the TV: **Settings > System > Power & Energy > Energy Modes > Optimized**. Names vary by brand. Uses slightly more power |
 | **TV not found** | Check that the TV is on and on the same network. On your Mac: **System Settings > Privacy & Security > Local Network**, turn on CouchPilot |
 | **Spudnik can't see the TV** | Set up [Screen Access](#screen-access). Netflix and other protected video always appears black |

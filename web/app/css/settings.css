@@ -152,3 +152,50 @@ section.sub > p {
   height: 18px;
   stroke-width: 2.6;
 }
+/* the note on a website: a slip under its name, not a row of its own */
+.note {
+  margin: -4px 14px 13px;
+}
+.note > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--soft);
+  color: var(--text2);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.note > button:active {
+  background: var(--press);
+}
+.note > button.none {
+  width: auto;
+  padding: 6px 0;
+  background: none;
+}
+.note svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.note span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.note textarea {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  padding: 11px 14px;
+  resize: none;
+  line-height: 1.4;
+}
+.note .line {
+  margin-top: 8px;
+}

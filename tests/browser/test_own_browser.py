@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 """Our own browser, the real one, against a small site on this Mac that wants a sign-in."""
 
+import json
 import os
 import pwd
 import shutil
@@ -16,7 +17,7 @@ from threading import Thread
 from unittest import mock
 
 from couchpilot import settings
-from couchpilot.browser import hands, sites
+from couchpilot.browser import adverts, hands, sites
 from couchpilot.refusals import Refusal
 from tests.support import BASE, Phone
 
@@ -28,10 +29,11 @@ PLAYER = """<title>Episode 1</title><p>Some words.</p><a href="/watch-2">Episode
 FRAME = """<button class="big-play" style="width:200px;height:200px"
 onclick="fetch('/stream?token=1')">Play</button>"""
 
-# A site that wants to see a person first. The person's window is narrower than our unseen pages: a stand-in for a tick.
-CHECK = """<title>Just a moment...</title><p>Are you a person?</p><script>
-if (innerWidth < 1200) setTimeout(() => { document.cookie = "person=1; path=/"; location.reload() }, 400)
-</script>"""
+# A site that wants to see a person first: passed by a press at one place on the page.
+CHECK = """<title>Just a moment...</title><p>Are you a person?</p>
+<button style="position:fixed;left:25%;top:50%;width:50%;height:20%"
+onclick="document.cookie='person=1; path=/'; location.reload()">I am</button>"""
+ADVERTS = """<title>Episode 1</title><script src="/ads/pop.js"></script><p class="advert">Buy this</p><p>Some words.</p>"""
 
 
 class Site(BaseHTTPRequestHandler):
@@ -61,6 +63,12 @@ class Site(BaseHTTPRequestHandler):
             body = TEASER
         elif self.path in ("/", "/guarded") and Site.guarded:
             body = PLAYER if "person=1" in (self.headers.get("Cookie") or "") else CHECK
+        elif self.path == "/stubborn":  # no adverts, no film
+            body = '<title>Episode 1</title><script src="/ads/needed.js"></script>'
+        elif self.path == "/ads/needed.js":
+            kind, body = "text/javascript", "fetch('/stream?token=1')"
+        elif self.path == "/adverts":
+            body = ADVERTS
         elif self.path == "/frame":
             body = FRAME
         elif self.path.startswith("/stream"):
@@ -144,17 +152,50 @@ class OwnBrowser(Phone):
         self.assertEqual(no.exception.code, "signed_out")
 
     def test_a_check_for_a_person_is_shown_to_the_person(self):
-        """Not passed by us, and not left in a page that nobody sees: a window opens, and closes once it is done."""
+        """Not passed by us, and not left in a page that nobody sees: the person sees it, on the Mac and on their phone,
+        and presses there themselves. The window closes once the site is satisfied."""
         with mock.patch.object(Site, "guarded", True):
             page = self.at + "/guarded"
             for work in (hands.read, hands.play):
                 with self.assertRaises(Refusal) as no:
                     work(self.bridge, page)
                 self.assertEqual(no.exception.code, "human_check")
-            t = time.time()
-            self.assertTrue(hands.let_person_pass(self.bridge, page, wait=20))
-            self.assertLess(time.time() - t, 10, "it does not wait for a word from them")
-            self.assertEqual(hands.read(self.bridge, page)["title"], "Episode 1")
+            phone = {"X_Key": self.key, "X_TV": "1"}
+            self.assertEqual(self.ask("/api/check", {"x": 0.5, "y": 0.6}, **phone)[0], 409)
+            came = []
+            reading = lambda: came.append(
+                self.sofa.playback.past_check(page, lambda: hands.read(self.bridge, page))
+            )
+            waiting = Thread(target=reading)
+            waiting.start()
+            end = time.time() + 10
+            while self.ask("/api/check", None, **phone)[0] != 200 and time.time() < end:
+                time.sleep(0.1)
+            time.sleep(1)
+            self.assertEqual(self.sofa.on_mac["host"], "127.0.0.1")
+            self.assertEqual(self.ask("/api/check", {"x": 0.05, "y": 0.05}, **phone)[0], 200)
+            time.sleep(1)
+            self.assertEqual(came, [], "beside it is beside it")
+            self.assertEqual(self.ask("/api/check", {"x": 0.5, "y": 0.6}, **phone), (200, {}))
+            waiting.join(15)
+            self.assertEqual([p["title"] for p in came], ["Episode 1"])
+            self.assertIsNone(self.sofa.on_mac)
+
+    def test_adverts_are_neither_loaded_nor_seen(self):
+        page = self.at + "/adverts"
+        self.assertIn("Buy this", hands.read(self.bridge, page)["text"])
+        made = adverts.rules(["/ads/pop.js$script\n##.advert"])
+        (adverts.folder() / "rules-test.json").write_text(json.dumps(made))
+        Site.seen.clear()
+        said = hands.read(self.bridge, page)["text"]
+        self.assertEqual(("Buy this" in said, "Some words." in said), (False, True))
+        self.assertNotIn("/ads/pop.js", [path for path, _ in Site.seen])
+
+    def test_a_player_that_needs_its_adverts_gets_them(self):
+        made = adverts.rules(["/ads/needed.js$script"])
+        (adverts.folder() / "rules-needed.json").write_text(json.dumps(made))
+        found = hands.play(self.bridge, self.at + "/stubborn")
+        self.assertEqual([s["url"].split("?")[0] for s in found["streams"]], [self.at + "/stream"])
 
     def test_a_sign_in_is_brought_over_from_chrome(self):
         cookie = {

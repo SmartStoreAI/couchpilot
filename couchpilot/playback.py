@@ -10,7 +10,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
 from . import doctor, journal, store
@@ -22,6 +22,8 @@ from .libraries import connected
 from .libraries.common import is_ref
 from .refusals import Refusal
 from .words import UNSAFE, complain
+
+T = TypeVar("T")
 
 GOOD_FOR = 6 * 3600  # seconds a found stream is tried again without asking the page
 STREAMS_KEPT = 40
@@ -58,6 +60,34 @@ class Playback:
         self.allowed(page["url"])  # it may have moved on while it was being read
         return page
 
+    def past_check(self, url: str, work: Callable[[], T]) -> T:
+        """Does it, and when the site wants to see a person first, asks for them: a window opens on the Mac, every phone
+        says so, and this goes on by itself once they have passed the check there."""
+        try:
+            return work()
+        except Refusal as r:
+            if r.code != "human_check" or self.couch.guest():
+                raise
+            host = urlsplit(url).hostname
+            locked = "Unlock your Mac, then tick" if doctor.mac_locked() else "On your Mac: tick"
+            self.couch.on_mac = {
+                "host": host,
+                "label": f"{locked} the box in the window for {host}",
+            }
+            self.couch.chat.attach(doing="human")
+            try:
+                passed = hands.let_person_pass(self.couch.bridge, url)
+            finally:
+                self.couch.on_mac = None
+            if passed:
+                self.couch.chat.attach(doing="browse")
+                return work()
+            if passed is None:
+                hint = "The window is still open on the Mac. Tick the box there, then try again."
+            else:
+                hint = "The window was closed before the site was satisfied. Try again to open it."
+            raise Refusal(r.code, r.message, hint) from r
+
     # --- putting something on ---
     def start(
         self,
@@ -92,7 +122,11 @@ class Playback:
                 why = f"a kept address no longer works ({r.message}); asking the page again"
                 journal.event("stream", why)
         try:
-            return self.put_on(self.find_stream(url, choose), title, at, if_rev, wanted)
+            if if_rev == "idle":  # nobody asked for this, so nobody is sent to the Mac for it
+                stream = self.find_stream(url, choose)
+            else:
+                stream = self.past_check(url, lambda: self.find_stream(url, choose))
+            return self.put_on(stream, title, at, if_rev, wanted)
         except Refusal as r:
             locked = " (the Mac is locked)" if doctor.mac_locked() else ""
             what = title or url.split("?")[0]

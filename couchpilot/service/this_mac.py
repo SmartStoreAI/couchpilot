@@ -4,6 +4,7 @@
 
 import subprocess
 
+from ..refusals import Refusal
 from ..settings import ROOT
 
 
@@ -20,6 +21,8 @@ def open_app() -> None:
 def show_extension() -> None:
     """The two windows between which the extension is dragged or chosen: only a person can add it to Chrome."""
     folder = str(ROOT / "extension/manifest.json")
-    subprocess.run(["/usr/bin/open", "-R", folder], capture_output=True)
     chrome = ["/usr/bin/open", "-a", "Google Chrome", "chrome://extensions"]
-    subprocess.run(chrome, capture_output=True)
+    if subprocess.run(chrome, capture_output=True).returncode:
+        hint = "Install Chrome first. Without it, everything but sending from Chrome works."
+        raise Refusal("missing_tool", "Google Chrome isn't installed on your Mac", hint)
+    subprocess.run(["/usr/bin/open", "-R", folder], capture_output=True)

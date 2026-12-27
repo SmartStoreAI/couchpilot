@@ -29,7 +29,10 @@ function files() {
         s.append(p);
       }
       b.append(s);
-      b.onclick = () => run("play", "--", v.file);
+      b.onclick = () => {
+        tab("remote"); // where it can be seen starting
+        run("play", "--", v.file);
+      };
       li.append(b);
       return li;
     }),

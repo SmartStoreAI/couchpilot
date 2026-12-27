@@ -142,7 +142,7 @@ class Picture(LivingRoom):
         sent, _ = self.tcl()
         self.couch.confirm = lambda q: False
         bad, why = self.call("picture", mode="vivid")
-        self.assertTrue(bad and "declined" in why, why)
+        self.assertTrue(bad and "said no" in why, why)
         self.couch.confirm = lambda q: self.fail("asked for nonsense")
         for wrong in (
             {"mode": "factory"},

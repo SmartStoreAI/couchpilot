@@ -93,8 +93,8 @@ def change_sites(app: App, request: Request) -> Any:
         forget_sign_in(app, said.get("sign_out") or said["remove"])
     if said.get("remove"):
         remove_site(said["remove"])
-    if said.get("unnote"):
-        set_note(said["unnote"], "")
+    if said.get("note"):
+        set_note(str(said["note"]), str(said.get("text") or ""), theirs=True)
     if said.get("unwatch"):
         store.update("history.json", [], lambda _: [])
         for trace in (

@@ -28,7 +28,7 @@ An original copy prints `Good "couchpilot" signature`.
 - **Paired devices:** you are notified of new ones. Remove one, or use **Sign Out All Others**. Unused devices expire after 90 days.
 - **Movie Night guests:** can only vote and enter a name and a mood.
 - **External agents:** can only play, pause and search. Screen access is off by default. Volume limit: 40. No access to Chrome or your chats. They must ask before replacing what you are watching.
-- **Spudnik:** no access to your files, Terminal or passwords. Opens only websites you added. Codex and Antigravity also run in a macOS sandbox.
+- **Spudnik:** no access to your files, Terminal or passwords. Opens only websites you added. Never passes a site's human check for you: you tap it yourself. Codex and Antigravity also run in a macOS sandbox.
 - **TV:** commands go only to your paired TV.
 - **Away From Home:** encrypted, and limited to your Tailscale devices.
 

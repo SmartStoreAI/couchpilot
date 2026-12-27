@@ -145,7 +145,8 @@ function draft(m, last) {
     );
   return box;
 }
-let drawn = [];
+let drawn = [],
+  mindless = false; // no AI is connected
 function show() {
   const log = $("log"),
     pane = $("ask"),
@@ -166,8 +167,23 @@ function show() {
     h.append(
       face,
       el("h2", "", "What are we watching?"),
-      el("p", "t2", "Ask about what's playing, or tell me what you're in the mood for."),
+      el(
+        "p",
+        "t2",
+        mindless
+          ? "Connect Claude, Codex or Antigravity to talk to Spudnik."
+          : "Ask about what's playing, or tell me what you're in the mood for.",
+      ),
     );
+    if (mindless) {
+      const b = el("button", "pill ink", "Connect an AI");
+      b.style.marginTop = "16px";
+      b.onclick = () => {
+        tab("setup");
+        page("brain");
+      };
+      h.append(b);
+    }
     log.append(h);
   }
   keys.forEach((k, i) => {
@@ -205,11 +221,19 @@ async function ask(text, look) {
     follow();
   }
 }
-const LOOK = ["What's happening here, and who is on screen?", "What's on the TV screen now?"],
-  WHAT = () => ask(LOOK[active() ? 0 : 1], true);
+const LOOK = ["What's happening here, and who is on screen?", "What's on the TV screen now?"];
+function explains() {
+  $("explain").hidden = !active() || mindless;
+  $("chips").hidden = mindless;
+  const at = `${clock(now.position)} · ${now.state === "playing" ? "Pauses the video" : "Paused"}`;
+  if ($("explainat").textContent !== at) $("explainat").textContent = at;
+}
+$("explain").onclick = () => {
+  tick();
+  ask(LOOK[0], true);
+};
 function chips() {
   const watching = [
-    ["Explain this scene", LOOK[0], true],
     [
       "What did they say?",
       "What did they just say, and what does it mean? Give it in the language I write in.",
@@ -241,10 +265,6 @@ function chips() {
     }),
   );
 }
-$("eye").onclick = () => {
-  tick();
-  WHAT();
-};
 $("form").onsubmit = async e => {
   e.preventDefault();
   if (talk.busy) return api("/api/chat/stop", {});

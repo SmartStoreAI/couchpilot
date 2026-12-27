@@ -4,6 +4,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -25,7 +26,14 @@ def tailscale(*args: str) -> subprocess.CompletedProcess | None:
         return subprocess.run(
             [exe, *args], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired as e:
+        # It waits for something, and has said for what: often a page where the person allows it once.
+        parts = [
+            p.decode("utf-8", "replace") if isinstance(p, bytes) else p or ""
+            for p in (e.stdout, e.stderr)
+        ]
+        return subprocess.CompletedProcess(args, 1, "", "\n".join(parts))
+    except OSError:
         return None
 
 
@@ -67,5 +75,12 @@ def set_away(on: bool) -> None:
     r = tailscale("serve", "--bg", door, ours()) if on else tailscale("serve", door, "off")
     if r is None or r.returncode:
         why = (r.stderr or r.stdout).strip() if r else ""
-        hint = why.splitlines()[-1][:200] if why else "Open Tailscale on the Mac and sign in."
+        if page := re.search(r"https://login\.tailscale\.com/\S+", why):
+            hint = f"Allow it once at {page[0]} and turn this on again."
+            raise Refusal("app_failed", "Tailscale needs your permission first", hint)
+        hint = (
+            why.splitlines()[-1][:200]
+            if why
+            else "Open Tailscale on the Mac and check that it is connected."
+        )
         raise Refusal("app_failed", "Couldn't update Tailscale", hint)

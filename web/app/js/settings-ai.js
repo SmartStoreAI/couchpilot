@@ -1,6 +1,28 @@
 // Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
 // SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 // ---- settings: whose AI Spudnik flies with ----
+let mindPoll;
+// Somebody signs in at the Mac: see when it is done, and say so.
+function mindWatch(m, until = Date.now() + 15 * 60000) {
+  clearTimeout(mindPoll);
+  mindPoll = setTimeout(async () => {
+    if (Date.now() > until) return;
+    try {
+      const r = await api("/api/minds"),
+        now_ = r.minds.find(x => x.id === m.id);
+      brains(r);
+      if (now_?.state === "ready") {
+        ready(true);
+        return say(
+          now_.on
+            ? `${m.label} is connected`
+            : `${m.label} is connected. Tap Use to give it to Spudnik.`,
+        );
+      }
+    } catch {}
+    mindWatch(m, until);
+  }, 3000);
+}
 async function brains(r) {
   try {
     r ||= await api("/api/minds");
@@ -15,9 +37,12 @@ async function brains(r) {
   $("minds").replaceChildren(
     ...r.minds.map(m => {
       const go = async body => {
-        say(body.connect ? "Complete sign-in on your Mac" : "", true);
         try {
           brains(await api("/api/minds", body));
+          if (body.connect) {
+            say(`Terminal is open on your Mac. Sign in to ${m.label} there.`);
+            mindWatch(m);
+          }
           body.use && say(`Spudnik is now using ${m.label}`);
         } catch (e) {
           say(e.message);
@@ -58,6 +83,7 @@ $("keyadd").onclick = async () => {
 };
 $("keyform").onsubmit = async e => {
   e.preventDefault();
+  if (!$("keyin").value.trim()) return $("keyin").focus();
   try {
     brains(await api("/api/minds", { key: $("keyin").value }));
     $("keyin").value = "";

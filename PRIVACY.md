@@ -47,6 +47,7 @@ Your Mac connects to these services directly. Each one can see your IP address.
 | Websites you add or play from | The same data as in a browser | You play a video from them |
 | Tailscale | Encrypted traffic | You turn on Away From Home |
 | huggingface.co | Speech model download | You first use captions or ask what was said |
+| filters.adtidy.org (AdGuard), raw.githubusercontent.com (GitHub) | Ad-block list downloads | Once a day, when Spudnik opens a website |
 | dl.google.com (Google) | Tool download | You connect Screen Access |
 | couchpilot.smartfront.ai (hosted by Vercel) | Page and download requests | You visit the website or install |
 | astral.sh, ffmpeg.martin-riedl.de, claude.ai, chatgpt.com, antigravity.google | Tool downloads | You install CouchPilot or connect an AI |
@@ -59,6 +60,7 @@ Apps on your TV, such as YouTube and Netflix, have their own privacy policies.
 - Cookies are stored on your Mac, in a folder only your account can open. CouchPilot does not encrypt them. Keep FileVault on.
 - Your AI provider never receives them.
 - **Sign Out**, or removing the site, deletes them.
+- When a site checks that you are a person, your paired phones show that page so that you can tap it yourself.
 - **Use Chrome Sign-In** copies cookies and site data for that one site from Chrome. It does not copy your Google account or other sites.
 
 ## Chrome extension

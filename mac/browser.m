@@ -67,7 +67,8 @@ static void flip(id thing, NSString *name, long value) {
 @property (copy) void (^opened)(NSString *problem); // until its first page is there
 @property (strong) NSTextField *advice;             // what its window says above the page
 @property (copy) NSString *signingIn;               // the host, when this is a person's window
-@property (copy) NSString *check;                   // and what tells whether the site is still checking them
+@property BOOL tried;             // a password was typed there, or a "Continue with" was opened
+@property (copy) NSString *check; // and what tells whether the site is still checking them
 @end
 @implementation Page
 @end
@@ -84,6 +85,7 @@ static void flip(id thing, NSString *name, long value) {
     NSURLSession *line;
     NSDictionary *where;
     int opened;
+    WKContentRuleList *blocker; // against adverts
 }
 // WebKit leaves what it keeps readable to every account on the Mac. This folder is for its owner alone.
 static void lock(void) {
@@ -188,6 +190,8 @@ static void lock(void) {
         [self shut:job[@"tab"]];
         return done(@{}, nil);
     }
+    if ([@[ @"peek", @"tap", @"leave" ] containsObject:op])
+        return [self check:op job:job done:done];
     Page *p = [job[@"tab"] isKindOfClass:NSString.class] ? pages[job[@"tab"]] : nil;
     if (!p || p.signingIn)
         return done(nil, @"That page is gone");
@@ -206,6 +210,35 @@ static void lock(void) {
         return done(@{}, nil);
     done(nil, @"The CouchPilot app is older than its service. Install it again.");
 }
+// The window in which a site checks for a person, seen and touched by that person from their phone. Only such a window:
+// never one in which somebody signs in. Nothing here decides where to press; that is their finger.
+- (void)check:(NSString *)op job:(NSDictionary *)job done:(Done)done {
+    NSString *id = [@"sign-in " stringByAppendingString:job[@"host"]];
+    Page *p = pages[id];
+    if (!p.check)
+        return done(@{@"over" : @YES}, nil);
+    NSSize size = p.web.bounds.size;
+    if ([op isEqual:@"leave"]) {
+        [p.window performClose:nil];
+        return done(@{}, nil);
+    }
+    if ([op isEqual:@"tap"]) {
+        double x = [job[@"x"] doubleValue], y = [job[@"y"] doubleValue];
+        if (x >= 0 && x <= 1 && y >= 0 && y <= 1)
+            [self click:NSMakePoint(x * size.width, y * size.height) in:p.web];
+        return done(@{}, nil);
+    }
+    [p.web takeSnapshotWithConfiguration:nil
+                       completionHandler:^(NSImage *i, NSError *e) {
+                           NSBitmapImageRep *bits =
+                               i ? [NSBitmapImageRep imageRepWithData:i.TIFFRepresentation] : nil;
+                           NSData *jpeg = [bits representationUsingType:NSBitmapImageFileTypeJPEG
+                                                             properties:@{
+                                                                 NSImageCompressionFactor : @0.7
+                                                             }];
+                           done(jpeg ? @{@"jpeg" : [jpeg base64EncodedStringWithOptions:0]} : @{}, nil);
+                       }];
+}
 - (WKWebViewConfiguration *)settings {
     WKWebViewConfiguration *c = [WKWebViewConfiguration new];
     c.websiteDataStore = store;
@@ -213,13 +246,54 @@ static void lock(void) {
         @"CouchPilot/1.0"; // says who it is, also where a site would rather not have it
     return c;
 }
+// The rules against adverts (couchpilot/browser/adverts.py makes them), compiled once and kept by WebKit.
+- (void)block:(NSString *)file then:(void (^)(void))then {
+    WKContentRuleListStore *kept = WKContentRuleListStore.defaultStore;
+    NSString *name = file.lastPathComponent;
+    [kept lookUpContentRuleListForIdentifier:name
+                           completionHandler:^(WKContentRuleList *list, NSError *e) {
+                               if (list) {
+                                   self->blocker = list;
+                                   return then();
+                               }
+                               NSString *text = [NSString stringWithContentsOfFile:file
+                                                                          encoding:NSUTF8StringEncoding
+                                                                             error:nil];
+                               if (!text)
+                                   return then();
+                               [kept
+                                   compileContentRuleListForIdentifier:name
+                                                encodedContentRuleList:text
+                                                     completionHandler:^(WKContentRuleList *made,
+                                                                         NSError *bad) {
+                                                         if (made && self->blocker)
+                                                             [kept removeContentRuleListForIdentifier:
+                                                                       self->blocker.identifier
+                                                                                    completionHandler:^(
+                                                                                        NSError *_){}];
+                                                         if (made)
+                                                             self->blocker = made;
+                                                         else
+                                                             NSLog(@"adverts: %@", bad.localizedDescription);
+                                                         then();
+                                                     }];
+                           }];
+}
 - (void)open:(NSDictionary *)job done:(Done)done {
     NSURL *u = [NSURL URLWithString:job[@"url"]];
     if (!saved(u, job[@"hosts"]))
         return done(nil, @"That site is not saved");
     WKWebViewConfiguration *c = [self settings];
     c.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    NSString *rules = [job[@"rules"] isKindOfClass:NSString.class] ? job[@"rules"] : nil;
+    if (rules && !(blocker && [blocker.identifier isEqual:rules.lastPathComponent]) && !job[@"ruled"]) {
+        NSMutableDictionary *again = [job mutableCopy];
+        again[@"ruled"] = @YES; // whatever comes of it, the page opens then
+        return [self block:rules then:^{ [self open:again done:done]; }];
+    }
     WKUserContentController *user = c.userContentController;
+    if (rules && blocker)
+        [user addContentRuleList:blocker];
     [user addScriptMessageHandler:self contentWorld:world name:@"couch"];
     [user addScriptMessageHandler:self contentWorld:WKContentWorld.pageWorld name:@"couchTypes"];
     WKUserScriptInjectionTime first = WKUserScriptInjectionTimeAtDocumentStart;
@@ -432,8 +506,19 @@ static void lock(void) {
     if (!pages[id]) {
         Page *p = [Page new];
         p.signingIn = job[@"host"];
-        p.web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:[self settings]];
-        p.window = [self windowFor:p.web size:NSMakeSize(1000, 760)];
+        WKWebViewConfiguration *c = [self settings];
+        [c.userContentController addScriptMessageHandler:self contentWorld:world name:@"tried"];
+        [c.userContentController
+            addUserScript:
+                [[WKUserScript alloc]
+                      initWithSource:@"addEventListener('input', e => { if (e.target.type === "
+                                     @"'password') webkit.messageHandlers.tried.postMessage({}) }, true)"
+                       injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                    forMainFrameOnly:NO
+                      inContentWorld:world]];
+        p.web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:c];
+        // A check is small, and has to be readable on a phone too.
+        p.window = [self windowFor:p.web size:job[@"check"] ? NSMakeSize(440, 720) : NSMakeSize(1000, 760)];
         BOOL check = [job[@"check"] boolValue];
         p.check = check ? job[@"script"] : nil;
         p.window.title = [check ? @"One moment for " : @"Sign in to " stringByAppendingString:job[@"host"]];
@@ -467,7 +552,11 @@ static void lock(void) {
             [self shut:name];
             return [self ask:@{@"host" : host, @"passed" : @NO} then:^(NSDictionary *_){}];
         }
-        // Signed in, as far as can be told: the page they left has no password field.
+        if (!p.tried) { // they only looked, or passed a check: nothing is known about a sign-in
+            [self shut:name];
+            return [self ask:@{@"host" : host, @"passed" : @YES} then:^(NSDictionary *_){}];
+        }
+        // Signed in, as far as can be told: they typed a password, and the page they left does not ask for one.
         [p.web evaluateJavaScript:
                    @"![...document.querySelectorAll('input[type=password]')].some(e => e.offsetParent)"
                           inFrame:nil
@@ -557,6 +646,10 @@ static BOOL covers(WKWebsiteDataRecord *r, NSString *host) {
     NSDictionary *said = [m.body isKindOfClass:NSDictionary.class] ? m.body : nil;
     if (!p || !said)
         return;
+    if ([m.name isEqual:@"tried"]) {
+        p.tried = YES;
+        return;
+    }
     if (said[@"ready"]) {
         if (m.frameInfo.isMainFrame && p.opened)
             p.opened(nil);
@@ -604,8 +697,9 @@ static BOOL covers(WKWebsiteDataRecord *r, NSString *host) {
     Page *p = [self pageOf:web];
     if ([web.URL.host isEqual:@"accounts.google.com"]) // it refuses every app; better said before than after
         for (Page *one in pages.allValues)
-            one.advice.stringValue = @"Google doesn't allow this inside apps. Sign in to the site in Chrome, "
-                                     @"then choose Use Chrome Sign-In.";
+            one.advice.stringValue =
+                @"Google doesn't allow this inside apps. Use an email and password, or sign in "
+                @"to the site in Chrome with our extension and choose Use Chrome Sign-In.";
     if (p.signingIn)
         p.window.subtitle =
             [NSString stringWithFormat:@"%@%@", web.hasOnlySecureContent ? @"🔒 " : @"", web.URL.host ?: @""];
@@ -651,6 +745,7 @@ static BOOL covers(WKWebsiteDataRecord *r, NSString *host) {
     WKWebView *small = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:c];
     NSWindow *w = [self windowFor:small size:NSMakeSize(520, 680)];
     w.title = from.window.title;
+    from.tried = YES;
     [self present:w];
     return small;
 }

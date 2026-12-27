@@ -11,6 +11,7 @@
 - **AI agent:** ask Spudnik for a movie, a scene or a setting.
 - **One app:** streaming apps, Plex, Jellyfin, your own videos and your websites.
 - **Cast from your Mac:** videos, photos, PDFs or your whole screen. Press Control-Option-T.
+- **Ad blocking:** on the websites Spudnik opens for you.
 - **Phone remote:** scan a QR code. No app to install.
 - **Live captions:** translated into your language.
 - **Movie Night:** up to 12 people vote on what to watch.
@@ -85,6 +86,10 @@ Full list: [PRIVACY.md](PRIVACY.md). Security limits: [SECURITY.md](SECURITY.md)
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Contributing](CONTRIBUTING.md)
+
+## Credits
+
+Ad-block lists, downloaded from their makers: [AdGuard Base filter](https://github.com/AdguardTeam/AdguardFilters) with [EasyList](https://easylist.to/), [ABPVN](https://github.com/abpvn/abpvn), [hostsVN](https://github.com/bigdargon/hostsVN).
 
 ## License
 

@@ -12,7 +12,7 @@ async function agents(r) {
       ? "Never used"
       : "Last used " +
         new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  if (r.here)
+  if (Array.isArray(r.here))
     $("agenthere").replaceChildren(
       ...r.here.map(h => {
         const n = h.id === "claude" ? "Claude Code" : h.label,

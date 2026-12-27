@@ -13,6 +13,7 @@ from typing import Any
 
 from .. import settings
 from ..refusals import Refusal
+from .adverts import Adverts
 from .sites import sites
 
 GONE = 40  # seconds without a word from a browser
@@ -59,6 +60,7 @@ class Bridge:
         self.open: dict[str, Job] = {}
         self.in_chrome: set[str | None] = set()  # sites that are signed in there and not in ours
         self.sleepy: set[str | None] = set()  # sites whose player waits to be looked at
+        self.adverts = Adverts()
         self.persons: dict[str, queue.Queue[bool]] = {}  # windows that wait for the person
 
     def answers(self, within: float) -> bool:
@@ -74,6 +76,14 @@ class Bridge:
         line = self.line_for(op, args.get("tab"), chrome)
         if line is self.chrome and not line.answers(GONE):
             self.wake_chrome()
+        with_adverts = args.pop("adverts", False)
+        if (
+            op == "open"
+            and line is self.own
+            and not with_adverts
+            and (rules := self.adverts.file())
+        ):
+            args["rules"] = rules
         job = Job(op, timeout, args)
         self.open[job.id] = job
         line.jobs.put(job)
@@ -105,14 +115,14 @@ class Bridge:
             raise Refusal("browser_away", problem, "Open CouchPilot on your Mac, then try again.")
         return self.call(op, **args)
 
-    def wait_for_person(self, host: str, wait: float, **args: Any) -> bool:
-        """Shows the person this site in a window, until they are done there."""
+    def wait_for_person(self, host: str, wait: float, **args: Any) -> bool | None:
+        """Shows the person this site in a window until they are done there. None: not within `wait` seconds."""
         word = self.persons[host] = queue.Queue()
         try:
             self.for_ours("sign_in", host=host, **args)
             return word.get(timeout=wait)
         except queue.Empty:
-            return False
+            return None
         finally:
             self.persons.pop(host, None)
 

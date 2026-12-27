@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 """The door the browsers knock on, our own (`own=1`) and Chrome's extension: jobs for them, and videos from them."""
 
+import base64
 import re
 from typing import Any
 
@@ -10,7 +11,7 @@ from ...cast import player
 from ...refusals import Refusal
 from ...words import UNSAFE
 from ..app import App
-from ..routing import Request, get, post
+from ..routing import Reply, Request, get, post
 
 
 @get("/api/bridge")
@@ -34,6 +35,30 @@ def job_done(app: App, request: Request) -> Any:
         app.couch.bridge.person_done(str(said.get("host")), said["passed"] is True)
     app.couch.bridge.done(said, ours(request))
     return {}
+
+
+@get("/api/check")
+def see_check(app: App, request: Request) -> Reply:
+    """The window in which a site checks for a person, as it looks now."""
+    waits = app.couch.on_mac
+    seen = app.couch.bridge.for_ours("peek", host=waits["host"], timeout=8) if waits else {}
+    if not seen.get("jpeg"):
+        return Reply(code=404)
+    return Reply(base64.b64decode(seen["jpeg"]), kind="image/jpeg")
+
+
+@post("/api/check")
+def touch_check(app: App, request: Request) -> Any:
+    """The person's own finger on that picture: `x` and `y` are parts of its width and height."""
+    said, waits = request.said, app.couch.on_mac
+    if not waits:
+        raise Refusal("nothing", "That check is over")
+    if said.get("leave") is True:
+        return app.couch.bridge.for_ours("leave", host=waits["host"])
+    x, y = said.get("x"), said.get("y")
+    if not all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in (x, y)):
+        raise Refusal("invalid_value", "x and y are from 0 to 1")
+    return app.couch.bridge.for_ours("tap", host=waits["host"], x=x, y=y)
 
 
 @post("/api/inspect")

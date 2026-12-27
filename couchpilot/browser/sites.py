@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from .. import store
 from ..libraries.common import AFTER, is_ref
 from ..refusals import Refusal
+from ..words import UNSAFE
 
 FILE = "sites.json"
 A_YEAR = 1000  # a number this high in an address is no episode
@@ -48,8 +49,10 @@ def change(host: str, **new: object) -> None:
     store.update(FILE, [], lambda every: [{**s, **new} if s["host"] == host else s for s in every])
 
 
-def set_note(host: str, note: str) -> None:
-    change(host, note=note)
+def set_note(host: str, note: str, theirs: bool = False) -> None:
+    """`theirs`: the person wrote it, so Spudnik leaves it as it is."""
+    note = UNSAFE.sub(" ", note).strip()[:300]
+    change(host, note=note, theirs=theirs and bool(note))
 
 
 def set_signed_in(host: str, signed_in: bool) -> None:

@@ -67,6 +67,16 @@ def set_key(key: str) -> None:
     file.write_text(key)
 
 
+def must_be_ready() -> None:
+    """Before anything that only an AI can do is started: is there one?"""
+    mind = chosen()
+    if mind.ready() != "ready":
+        problem = "Spudnik needs an AI for that"
+        raise Refusal(
+            "missing_tool", problem, f"Connect {mind.label} or another one: Settings → AI Model."
+        )
+
+
 def connect(id_: str) -> None:
     """Opens Terminal on the Mac: installs it from its maker if it is missing, then the person signs in there."""
     mind = named(id_)

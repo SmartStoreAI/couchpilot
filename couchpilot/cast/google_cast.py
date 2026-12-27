@@ -53,7 +53,7 @@ class CastTV:
                 "tv_unreachable",
                 f'no TV named "{self.name}" answered',
                 "Turn the TV on. If it is on, allow this app under System Settings > "
-                "Privacy & Security > Local Network. TV_NAME sets the name.",
+                "Privacy & Security > Local Network.",
                 ["tv status"],
             )
         self.cc: Any = found[0]

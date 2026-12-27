@@ -28,7 +28,9 @@ $("everyone").onclick = async () => {
 async function awayCard(r) {
   try {
     awayNow = r || (await api("/api/away"));
-  } catch {
+  } catch (e) {
+    $("awaynote").textContent = e.message;
+    if (opened === "away") setTimeout(awayCard, 3000);
     return;
   }
   const b = (t, go, ink) => {
@@ -40,7 +42,11 @@ async function awayCard(r) {
       say(on ? "Enabling…" : "", true);
       try {
         await awayCard(await api("/api/away", { on }));
-        say(on ? "Enabled. Re-pair your phone using Anywhere." : "");
+        say(
+          on
+            ? "On. Now add your phone again: Settings → Paired Devices → Add Device → Anywhere."
+            : "",
+        );
       } catch (e) {
         say(e.message);
       }

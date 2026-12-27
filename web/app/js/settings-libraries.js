@@ -49,7 +49,7 @@ async function until(wait, done, trouble) {
   const me_ = ++watching;
   for (;;) {
     await new Promise(r => setTimeout(r, 2000));
-    if (me_ !== watching || here !== "setup") return;
+    if (me_ !== watching) return; // also from another tab: they may be approving it right now
     try {
       const r = await api("/api/libraries", { wait });
       if (r.done) {
@@ -78,7 +78,7 @@ $("jelly").onsubmit = async e => {
       $("jellyword").value = "";
       say("Connected. Browse your library in Search.");
     };
-  if (!jellyfin) return;
+  if (!jellyfin) return $("jellyat").focus();
   tell("Connecting");
   try {
     if (!$("jellypass").hidden) {
@@ -104,7 +104,7 @@ $("addplex").onclick = async () => {
   try {
     const r = await api("/api/libraries", { plex: true });
     w ? (w.location = r.open) : (location.href = r.open);
-    say("Sign in to Plex, then return here.", true);
+    say("Sign in to Plex, then return here.");
     until(r.wait, () => say("Connected. Browse your library in Search."), say);
   } catch (e) {
     w?.close();

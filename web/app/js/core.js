@@ -56,7 +56,13 @@ function say(t, stay) {
   clearTimeout(sayTimer);
   $("say").hidden = !t;
   $("say").firstElementChild.textContent = t || "";
-  if (t && !stay) sayTimer = setTimeout(() => ($("say").hidden = true), 5000);
+  // Long enough to read it, and to walk to the Mac or the TV with what it says.
+  if (t && !stay) sayTimer = setTimeout(say, Math.min(20000, Math.max(5000, t.length * 110)));
 }
+$("say").onclick = () => {
+  const page = $("say").textContent.match(/https:\/\/\S+/);
+  if (page) open(page[0], "_blank");
+  say();
+};
 const tick = () => navigator.vibrate?.(8);
 const still = () => matchMedia("(prefers-reduced-motion:reduce)").matches;

@@ -10,7 +10,9 @@ function draw(s) {
   $("now").hidden = decked || !active() || here === "setup" || here === "search";
   $("now").classList.toggle("slim", here !== "remote");
   sceneNow(s);
-  $("title").textContent = s.title || "Video";
+  titled(s.title || "Video");
+  if ($("about").open) active() ? about() : $("about").close();
+  explains();
   $("subs").hidden = !s.subs;
   $("subs").classList.toggle("off", !subsOn);
   $("subs").setAttribute("aria-label", subsOn ? "Hide subtitles" : "Show Subtitles");
@@ -108,13 +110,14 @@ function sceneNow(s) {
     sceneAt = 0;
     $("now").classList.remove("seen");
   }
-  if (here !== "remote" || document.hidden || Date.now() - sceneAt < 15000) return;
+  if ((here !== "remote" && here !== "ask") || document.hidden || Date.now() - sceneAt < 15000)
+    return;
   sceneAt = Date.now();
   const i = new Image(),
     of = sceneOf;
   i.onload = () => {
     if (of === sceneOf) {
-      $("scene").src = i.src;
+      $("scene").src = $("explain").querySelector("img").src = i.src;
       $("now").classList.add("seen");
     }
   };
@@ -126,6 +129,7 @@ async function poll() {
       const r = await api("/api/state"),
         k = r.remote || {};
       $("name").textContent = r.name || "CouchPilot";
+      $("tvs").named = r.name;
       if (!r.name) {
         $("where").textContent = "No TV selected";
         if ($("tvs").hidden) chooseTV();
@@ -148,13 +152,19 @@ async function poll() {
       if (r.joined && r.joined.at !== joined) {
         joined = r.joined.at;
         say(`${r.joined.name} joined. Don't recognize it? Remove it in Settings.`);
+        if (opened === "who") {
+          $("letin").hidden = true; // its code is used up
+          places();
+        }
       }
       if (!$("tvs").hidden) $("link").hidden = $("pad").hidden = true;
       else {
         $("link").hidden = k.paired !== false;
         $("pad").hidden = k.paired === false && !k.connected;
       }
+      if (r.asks?.chat && here === "ask") r.asks = null; // it stands in the chat already
       $("asks").hidden = !r.asks;
+      checks(r.on_mac);
       if (r.asks && r.asks.id !== $("asks").dataset.id) {
         $("asks").dataset.id = r.asks.id;
         $("askswhat").textContent = r.asks.label;
@@ -182,7 +192,7 @@ async function poll() {
       }
     } catch (e) {
       $("where").textContent = "Not connected";
-      if (!$("say").dataset.poll) {
+      if (!$("say").dataset.poll || $("say").hidden) {
         say(e.message, true);
         $("say").dataset.poll = 1;
       }

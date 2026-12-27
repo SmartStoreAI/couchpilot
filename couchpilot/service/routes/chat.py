@@ -6,7 +6,7 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
-from ...agent import mcp, senses
+from ...agent import mcp, minds, senses
 from ...refusals import Refusal
 from ...words import complain
 from ..app import App
@@ -44,6 +44,8 @@ def ask(app: App, request: Request) -> Any:
     couch = app.couch
     if couch.chat.busy:
         raise Refusal("busy", "Still working on your last request")
+    if not couch.chat.running():
+        minds.must_be_ready()  # before anything is paused for a question that nobody can answer
     shot = None
     if request.said.get("look"):
         try:
