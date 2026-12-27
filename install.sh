@@ -2,7 +2,7 @@
 # Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Sets up CouchPilot on this Mac: fetches what is missing (after asking once), builds the app, starts it.
-# The real one is always free, from couchpilot.smartfront.ai. Whoever asks money for this has no right to sell it.
+# Free from couchpilot.smartfront.ai. Not open source. Nobody else may sell or republish it.
 # Safe to run again, for an update or a repair.   sh install.sh [--yes]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -18,9 +18,9 @@ put_back() {
   rm -rf "${new_place:-$tmp/none}" "${built:-$tmp/none}"
   if [ -n "$old_place" ] && [ -e "$old_place" ]; then rm -rf "$place"; mv "$old_place" "$place" || true; fi
   if [ -n "$old_app" ] && [ -e "$old_app" ]; then rm -rf "$app"; mv "$old_app" "$app" || true; fi
-  if [ -n "$stopped" ] && [ -f "$agent" ]; then launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true; say "The version you had is back."; fi
+  if [ -n "$stopped" ] && [ -f "$agent" ]; then launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true; say "Your previous version was restored."; fi
 }
-trap 'code=$?; rm -rf "$tmp"; [ "$code" = 0 ] || { put_back; say "Not finished. It is safe to run this again."; }' EXIT
+trap 'code=$?; rm -rf "$tmp"; [ "$code" = 0 ] || { put_back; say "Installation failed. You can run it again."; }' EXIT
 trap 'exit 1' HUP INT TERM
 quote() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 fetch() { curl -fL --proto '=https' --retry 2 -m 900 -# -o "$2" "$1"; }
@@ -39,19 +39,31 @@ UV=https://astral.sh/uv/0.14.0/install.sh    # it checks its own download
 
 # ---- what is missing, said at once, with one question for all of it ----
 if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 13 ]; then say "CouchPilot needs macOS 13 or later."; exit 1; fi
-if [ ! -f "$here/bin/couchpilot" ] && ! xcode-select -p >/dev/null 2>&1; then say "This copy has no ready-made program, so it needs Apple's command line tools. Run xcode-select --install first, or use CouchPilot.zip."; exit 1; fi
+if [ ! -f "$here/bin/couchpilot" ] && ! xcode-select -p >/dev/null 2>&1; then say "Apple's command line tools are required. Run xcode-select --install, or use CouchPilot.zip."; exit 1; fi
 want=; list=
 command -v uv >/dev/null || { want="$want uv"; list="$list
-  - uv, from astral.sh: runs CouchPilot (about 25 MB)"; }
+  - uv, from astral.sh (25 MB)"; }
 for at in "$here/tools" "$place/tools"; do [ ! -x "$at/ffprobe" ] || PATH="$PATH:$at"; done
 { command -v ffmpeg && command -v ffprobe; } >/dev/null || { want="$want ffmpeg"; list="$list
-  - ffmpeg, from ffmpeg.martin-riedl.de: reads videos (about 60 MB, kept in CouchPilot's own folder)"; }
-if [ -n "$want" ]; then
-  say "CouchPilot needs a few free helpers that this Mac does not have yet:$list"
+  - ffmpeg, from ffmpeg.martin-riedl.de (60 MB)"; }
+fresh=; [ -e "$app" ] || fresh=yes
+short() { case "$1" in "$HOME"/*) printf %s "~/${1#"$HOME"/}";; *) printf %s "$1";; esac; }
+if [ -n "$fresh$want" ]; then
+  [ -z "$fresh" ] || say "This installs:
+  - App: $app (opens at login)
+  - Files: $(short "$place")
+  - Settings: $(short "$state")
+  - Command: $(short "$link")
+"
+  [ -z "$want" ] || say "Free tools to download:$list
+"
+  [ -z "$fresh" ] || say "No admin password needed.
+Uninstall: sh $(short "$place")/uninstall.sh --everything
+"
   if [ "${1:-}" != --yes ]; then
-    [ -t 0 ] || { say "Run this in Terminal, or add --yes, to fetch them."; exit 1; }
-    printf 'Fetch them now? Press Return for yes, or type n: '; read -r answer
-    case "$answer" in ''|[yY]*) ;; *) say "Nothing was changed."; exit 1;; esac
+    [ -t 0 ] || { say "Run this in Terminal, or add --yes."; exit 1; }
+    printf 'Continue? [Y/n] '; read -r answer
+    case "$answer" in ''|[yY]*) ;; *) say "Canceled. Nothing was installed."; rm -rf "$tmp"; trap - EXIT; exit 1;; esac
   fi
 fi
 
@@ -59,7 +71,7 @@ fi
 there=$here  # where it will be
 if [ ! -e "$here/.git" ] && [ "$here" != "$place" ]; then
   there=$place
-  if [ -e "$place" ] && [ ! -f "$place/.couchpilot" ]; then say "There is already something else called CouchPilot in your home folder. Rename it, then run this again."; exit 1; fi
+  if [ -e "$place" ] && [ ! -f "$place/.couchpilot" ]; then say "Your home folder already has a different item named CouchPilot. Rename it, then try again."; exit 1; fi
   new_place=$(mktemp -d "$place.XXXXXX"); chmod 755 "$new_place"
   # Without the marks macOS puts on downloaded files: you have just chosen to run this.
   (cd "$here" && COPYFILE_DISABLE=1 tar --no-xattrs --exclude ./tools -cf - .) | tar -xf - -C "$new_place"
@@ -69,18 +81,18 @@ fi
 [ -e "$here/.git" ] || : > "$here/.couchpilot"
 
 for one in $want; do case $one in
-  uv) say "Fetching uv"
+  uv) say "Downloading uv"
     fetch "$UV" "$tmp/uv.sh"; UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$HOME/.local/bin" sh "$tmp/uv.sh" >"$tmp/said" 2>&1 || { cat "$tmp/said"; exit 1; };;
-  ffmpeg) say "Fetching ffmpeg"; mkdir -p "$here/tools"
+  ffmpeg) say "Downloading ffmpeg"; mkdir -p "$here/tools"
     for part in ffmpeg ffprobe; do
       fetch "$FFMPEG/$build/$part.zip" "$tmp/$part.zip"
       eval "sum=\$${part}_sum"
-      [ "$(shasum -a 256 "$tmp/$part.zip" | cut -d' ' -f1)" = "$sum" ] || { say "The $part download is not the file it should be, so it was not used."; exit 1; }
+      [ "$(shasum -a 256 "$tmp/$part.zip" | cut -d' ' -f1)" = "$sum" ] || { say "Checksum mismatch: $part. Installation stopped."; exit 1; }
       unzip -qo "$tmp/$part.zip" "$part" -d "$here/tools"
     done; PATH="$PATH:$here/tools";;
 esac; done
 
-say "Getting CouchPilot's parts (a minute or two the first time)"
+say "Installing dependencies (1 to 2 minutes the first time)"
 "$here/tv.py" --version >/dev/null
 
 # ---- the TV, when there is no doubt which; otherwise the app asks ----
@@ -93,10 +105,10 @@ if [ -z "${TV_NAME:-}" ] && ! plutil -extract tv_name raw -o - "$state/config.js
   fi
 fi
 
-if [ -e "$app" ] && [ "$(bundle_id "$app")" != "$id" ]; then say "$app belongs to something else, so it was left alone. Move it, then run this again."; exit 1; fi
+if [ -e "$app" ] && [ "$(bundle_id "$app")" != "$id" ]; then say "$app belongs to a different app. Move it, then try again."; exit 1; fi
 
 # ---- the app ----
-say "Building $name in $apps"
+say "Installing $name in $apps"
 mkdir -p "$apps" "$(dirname "$agent")" "$(dirname "$log")" "$(dirname "$link")"
 rm -rf "$apps/.$name."*.new.app  # from a time it was interrupted
 built="$apps/.$name.$$.new.app"
@@ -166,17 +178,17 @@ for old in "$login"/Library/LaunchAgents/*.plist; do  # its first name was TV Re
   rm -f "$old"
   case "$(bundle_id "$apps/TV Remote.app")" in *.tv-remote) rm -rf "$apps/TV Remote.app";; esac
   if osadecompile "$apps/Cast to TV.app" 2>/dev/null | grep -q 'tv play'; then rm -rf "$apps/Cast to TV.app"; fi
-  say "Replaced the older version. What it remembered is kept."
+  say "Updated. Your settings were kept."
 done
 if [ -n "$new_place" ]; then
   if [ -e "$place" ]; then old_place=$(mktemp -u "$place.XXXXXX"); mv "$place" "$old_place"; fi
   mv "$new_place" "$place"; new_place=; here=$place
-  say "Put CouchPilot in $here. You can delete the download."
+  say "Installed in $here. You can delete the download."
 fi
 if [ -e "$app" ]; then old_app="$apps/.$name.$$.old.app"; mv "$app" "$old_app"; fi
 mv "$built" "$app"; built=
 if [ ! -e "$link" ] && [ ! -L "$link" ] || case "$(readlink "$link" 2>/dev/null)" in */tv.py) true;; *) false;; esac; then ln -sf "$here/tv.py" "$link"
-else say "Left $link alone: it belongs to another program. CouchPilot works without it."; fi
+else say "Skipped $link: used by another program. CouchPilot works without it."; fi
 mv -f "$next" "$agent"
 # From here on the new one is the one there is.
 set -- "${old_place:-$tmp/none}" "${old_app:-$tmp/none}"; old_place=; old_app=; stopped=
@@ -185,8 +197,8 @@ trap 'exit 1' HUP INT TERM
 
 # ---- start now, and at every login ----
 for try in 1 2 3 4 5; do launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null && break; sleep 1; done
-say "Starting. If macOS asks whether $name may find devices on your network, choose Allow."
-case "$here$HOME$(command -v uv)" in *"/Volumes/"*) say "It will also ask about files on a removable volume, because part of this is on an external disk. Choose Allow; nothing starts until you do.";; esac
+say "Starting $name. If macOS asks for local network access, choose Allow."
+case "$here$HOME$(command -v uv)" in *"/Volumes/"*) say "If macOS asks for access to a removable volume, choose Allow. CouchPilot can't start without it.";; esac
 port=${TV_PORT:-8766}
 listening() { /usr/sbin/lsof -nP -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -1; }
 # It is up when the program answering on the port was started by this very app, not by something else.
@@ -201,13 +213,13 @@ ours() {
 until=$(($(date +%s) + ${COUCHPILOT_WAIT:-90}))  # a first start on a busy Mac can take a while
 while ! ours; do
   [ "$(date +%s)" -lt "$until" ] || {
-    if [ -n "$(listening)" ]; then say "Another program on this Mac uses the same port ($port). Choose another one: TV_PORT=8790 sh install.sh"
-    else say "It has not started yet. Look for a question from macOS on the screen and choose Allow, then open $name in Applications. Its notes: $log"; fi
+    if [ -n "$(listening)" ]; then say "Port $port is already in use. Choose another: TV_PORT=8790 sh install.sh"
+    else say "$name has not started. If macOS shows a permission request, choose Allow, then open $name in Applications. Log: $log"; fi
     exit 1; }
   sleep 1
 done
 
 say "" 
-say "$name is ready. Finish setup there: your TV, your phone, and an AI for Spudnik."
-say "It is free. If somebody sold it to you, you were cheated: https://couchpilot.smartfront.ai"
+say "$name is installed. Open it to finish setup."
+say "CouchPilot is free. If you paid for it, you were cheated: https://couchpilot.smartfront.ai"
 [ -n "${COUCHPILOT_QUIET:-}" ] || open -a "$app"

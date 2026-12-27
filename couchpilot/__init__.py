@@ -2,5 +2,5 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 """CouchPilot: videos from this Mac on the TV, a remote on the phone, and Spudnik, who works both.
 
-Its maker gives it away for nothing. It is not open source: no part of it may go into another product, and a copy that
-is sold, or carries someone else's license, is not a legal one. See couchpilot.smartfront.ai."""
+Free from couchpilot.smartfront.ai. Not open source. No part may be used in another product. A copy that is sold, or has
+another license, is unauthorized."""

@@ -34,7 +34,7 @@ stop_keepers "$here"; stop_keepers "$place"
 # Other AI agents it was added to: only an entry that leads to this very program, by that agent's own command.
 PATH="$PATH:$HOME/.local/bin:$search"
 door="127.0.0.1:${port:-8766}/agent/mcp"
-take_out() { if "$@" </dev/null >/dev/null 2>&1; then say "Took CouchPilot out of $1"; else say "Left to do by hand: $*"; fi; }
+take_out() { if "$@" </dev/null >/dev/null 2>&1; then say "Removed CouchPilot from $1"; else say "Remove manually: $*"; fi; }
 if grep -qsF "$door" "$HOME/.claude.json"; then take_out claude mcp remove --scope user couchpilot; fi
 if grep -qsF "$door" "$HOME/.codex/config.toml"; then take_out codex mcp remove couchpilot; fi
 if command -v agy >/dev/null && agy mcp list </dev/null 2>/dev/null | grep -qF "$door"; then take_out agy mcp remove couchpilot; fi
@@ -46,14 +46,14 @@ gone "$log"
 kept="$login/Library/WebKit/$id"  # the sign-ins of its own browser
 if [ "${1:-}" = --everything ]; then
   gone "$kept"
-  case "$state" in */state/tv) gone "$state";; *) say "Left $state alone: it is not the usual place. Remove it yourself if you want to.";; esac
+  case "$state" in */state/tv) gone "$state";; *) say "Skipped $state: custom location. Remove it manually.";; esac
 elif [ -d "$state" ]; then
-  say "Kept what it remembered (your TV, sites, history, phones) in $state"
-  [ ! -d "$kept" ] || say "Kept your website sign-ins in $kept"
-  say "To remove that too, run this with --everything."
+  say "Settings kept in $state"
+  [ ! -d "$kept" ] || say "Website sign-ins kept in $kept"
+  say "To delete them, run this with --everything."
 fi
-say "Left to do by hand: remove 'CouchPilot TV' at chrome://extensions."
-say "uv, and any AI you connected, are still here; other programs may use them."
+say "Remove the Chrome extension manually: chrome://extensions"
+say "Not removed: uv and your AI tools."
 gone "$here/tools"; gone "$here/extension/config.local.js"
 [ ! -f "$place/.couchpilot" ] || gone "$place"
 exit

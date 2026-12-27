@@ -1,12 +1,15 @@
 <!-- Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. -->
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 -->
-# How CouchPilot is built
+# Architecture
 
-This describes a program that its maker gives away at couchpilot.smartfront.ai and does not allow others to sell, republish or relicense. You may read all of it. If this page came with a product that has another owner, that product was copied.
+**License:** CouchPilot is free from couchpilot.smartfront.ai and is not open source. Its maker does not allow others to sell, republish or relicense it. A product with another owner that includes this page is an unauthorized copy.
 
-One Python program on a Mac. It plays videos on the TV over Google Cast, serves the phone's page, and gives an AI a set of tools for the TV. There is no server of ours, no database and no build step. It needs four small libraries, and everything else is Python's own.
+- One Python program on a Mac
+- Plays video over Google Cast, serves the phone app, and gives an AI agent tools for the TV
+- No remote server, database or build step
+- Four Python dependencies
 
-## The picture
+## Overview
 
 ```mermaid
 flowchart LR
@@ -26,58 +29,58 @@ flowchart LR
   keeper <-- "the video itself" --> tv
 ```
 
-Three kinds of process:
+Processes:
 
-- **The service** (`tv.py __remote`) runs all day. The menu bar app starts it, and starts it again if it ends.
-- **A keeper** (`tv.py __serve`) lives as long as one video. It serves the file or relays the web stream to the TV, remembers the position and starts the next episode. It belongs to nobody, so a film goes on while the service restarts.
-- **`tv`** in a shell runs one command and ends. It works without the service.
+- **The service** (`tv.py __remote`) runs continuously. The menu bar app starts and restarts it.
+- **A keeper** (`tv.py __serve`) runs for one video. It serves the file or relays the web stream, saves the position and starts the next episode. It is independent of the service, so playback continues during a service restart.
+- **`tv`** in a shell runs one command and exits. It does not need the service.
 
-They share no memory. What one has to know of another is in small JSON files in `~/.local/state/tv`, and a lock there lets one command at a time change the TV.
+Processes share state through JSON files in `~/.local/state/tv`. A lock allows one TV command at a time.
 
-## A tap on Pause
+## Example: Pause
 
 1. The page (`web/app/js/now-playing.js`) sends `POST /api/do {"args": ["pause"]}`.
-2. `service/server.py` checks who is asking (`let_in`) and finds the function for the address in the table that `service/routes/` fills.
-3. `routes/player.py` passes the words to `Couch.do`, which reads them by the command line's own rules (`cli/parsing.py`).
-4. `cast/player.py` runs the command. It checks it against what the TV is doing, plans what will change and what would undo it, tells the TV, and waits until the TV says it is so.
-5. The answer is the TV's new state. Every other phone sees it within a second, since each asks for `/api/state` once a second.
+2. `service/server.py` authenticates the request (`let_in`) and looks up the route registered in `service/routes/`.
+3. `routes/player.py` passes the arguments to `Couch.do`, which parses them with the CLI parser (`cli/parsing.py`).
+4. `cast/player.py` checks the TV's state, plans the change and its undo, sends the command and waits for confirmation.
+5. The response is the new TV state. Other phones poll `/api/state` once a second.
 
-If the TV refuses or cannot be reached, a `Refusal` is raised. It carries a code, a sentence for a person and what to do next. The shell prints it, the phone shows it, and Spudnik gets it as the answer of his tool.
+Errors raise a `Refusal` with a code, a message and a next step. The shell, the phone and Spudnik's tools all return it.
 
-## "Put on the next episode", said to Spudnik
+## Example: "Put on the next episode"
 
-1. `routes/chat.py` hands the words to `agent/chat.py`, which keeps one process of the person's own AI running (`agent/minds/`).
-2. The AI calls a tool. That is a request to `/mcp` on this same service (`agent/mcp.py`), and `agent/toolbox.py` carries it out.
-3. For a website, `playback.py` asks for the page. `browser/bridge.py` hands the job to our own browser (`mac/browser.m`, the Mac's WebKit in a window nobody sees), or to the Chrome extension where the site is signed in only there. `browser/hands.py` gets the player to start.
-4. The stream that is found goes to the keeper, which fetches it with the headers the site expects (`cast/relay.py`).
+1. `routes/chat.py` passes the message to `agent/chat.py`, which runs the user's own AI in one process (`agent/minds/`).
+2. The AI calls a tool through `/mcp` (`agent/mcp.py`). `agent/toolbox.py` runs it.
+3. For websites, `playback.py` requests the page. `browser/bridge.py` uses the built-in browser (`mac/browser.m`, hidden WebKit), or the Chrome extension if the site is signed in only there. `browser/hands.py` starts the player.
+4. The keeper relays the stream with the headers the site expects (`cast/relay.py`).
 
-## Where things are
+## Folders
 
-| Folder | What it is for |
+| Folder | Contents |
 | --- | --- |
 | `couchpilot/cli/` | The `tv` command. `grammar.py` holds every command as data; parsing, help and `--json` come from it. |
-| `couchpilot/cast/` | The TV as a player: connecting, commands, the keeper, the file server, the relay for web video. |
-| `couchpilot/videos/` | Files on this Mac: finding, probing, subtitles, the next episode, where each was left. |
-| `couchpilot/control/` | The TV as a device: remote keys and pairing, power, picture, its apps. |
-| `couchpilot/libraries/` | Jellyfin, Plex and the Internet Archive, asked as one. |
-| `couchpilot/catalogue/` | Titles and covers from open catalogues. |
-| `couchpilot/browser/` | The two browsers, ours and the person's Chrome, and the sites they may open. |
-| `couchpilot/agent/` | Spudnik: his prompt, his tools, the talk, the three AIs, and other people's agents. |
+| `couchpilot/cast/` | Playback: connection, commands, keeper, file server, web video relay. |
+| `couchpilot/videos/` | Local files: search, probing, subtitles, next episode, saved positions. |
+| `couchpilot/control/` | TV control: remote keys, pairing, power, picture, apps. |
+| `couchpilot/libraries/` | Jellyfin, Plex and the Internet Archive behind one interface. |
+| `couchpilot/catalogue/` | Titles and covers from public catalogues. |
+| `couchpilot/browser/` | The built-in browser, Chrome, and the list of allowed sites. |
+| `couchpilot/agent/` | Spudnik: prompt, tools, chat, AI providers, external agents. |
 | `couchpilot/missions/` | Captions, lineup, gallery, night volume, Movie Night. |
-| `couchpilot/sending/` | What is in front on the Mac: a video, slides, or the whole screen. |
-| `couchpilot/service/` | The web service: who gets in, routes, pages, the TV connection. |
-| `couchpilot/*.py` | `couch.py` ties the parts together, `playback.py` finds web video, `watcher.py` notices what happens on its own, `doctor.py` finds and repairs faults. The rest is the small base that everything uses, and `backdrop.py`, which makes the picture behind the phone's controls. |
-| `web/` | The page for phones, the two small ones for pairing and Movie Night, and the pictures they use. |
+| `couchpilot/sending/` | Casting from the Mac: video, slides or the whole screen. |
+| `couchpilot/service/` | Web service: authentication, routes, pages, TV connection. |
+| `couchpilot/*.py` | `couch.py`: main controller. `playback.py`: web video. `watcher.py`: TV events. `doctor.py`: diagnosis and repair. `backdrop.py`: phone background image. The rest: shared helpers. |
+| `web/` | Phone app, pairing page, Movie Night page, images. |
 | `mac/` | The menu bar app (`app.m`) and its browser (`browser.m`), in Objective-C. |
-| `extension/` | The Chrome extension, and `hands.js`, which both browsers run inside a page. |
-| `packaging/` | What the installer and the uninstaller share. |
-| `tests/` | One folder for each folder of the package. |
+| `extension/` | Chrome extension, and `hands.js`, which runs inside pages in both browsers. |
+| `packaging/` | Shared installer and uninstaller code, packaging and signing. |
+| `tests/` | Mirrors the package folders. |
 
-`tv.py`, `install.sh` and `uninstall.sh` stay at the top: the installed app and the shell find them by path.
+`tv.py`, `install.sh` and `uninstall.sh` must stay in the root folder. The installed app and the shell use their paths.
 
-## Decisions worth knowing
+## Design decisions
 
-- **The page is many files here and one on the phone.** `service/pages.py` writes the style sheets and scripts into `app.html` when it is asked for. A phone then waits for one answer, and the page's security policy can forbid everything from elsewhere. The scripts share one scope, in the order `app.html` names them.
-- **What Spudnik may do is limited in code.** He reads strangers' web pages, so asking him nicely is not enough. He gets the tools in `agent/tools.py` and web search. The browser opens saved sites only. Codex and Antigravity also run inside a macOS sandbox. What cannot be taken back waits for a tap on a phone.
-- **Loudness has one door.** Every phone button goes through `Couch.loudness`, which keeps a slide from being loud and holds the night ceiling.
-- **A stand-in TV.** With `TV_FAKE` naming a JSON file, that file is the TV. All tests run that way.
+- **Single page.** `service/pages.py` inlines styles and scripts into `app.html`. One request loads the app, and the security policy blocks all outside resources. Scripts share one scope and load in the order listed in `app.html`.
+- **Spudnik's limits are enforced in code.** He can use only the tools in `agent/tools.py` and web search. The browser opens saved sites only. Codex and Antigravity run in a macOS sandbox. Irreversible actions need approval on a phone.
+- **One volume path.** Every phone button uses `Couch.loudness`, which limits sudden increases and applies the night limit.
+- **Fake TV for tests.** Set `TV_FAKE` to a JSON file path. All tests use it.

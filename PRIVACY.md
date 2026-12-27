@@ -1,55 +1,83 @@
 # Privacy
 
-**We don't collect your data. We're not interested in it.** Nothing comes back to us. CouchPilot has no account, no ads, no tracking and no server that hears from it.
+**We don't collect your data.** No account, ads, tracking or analytics.
 
-Last updated: December 26, 2026
+Last updated: December 27, 2026
 
-## What stays on your Mac
+## Stored on your Mac
 
-Your watch history, Spudnik chats, settings, saved websites, paired devices and media server sign-ins live in one folder on your Mac: `~/.local/state/tv`. Speech turns to text on your Mac. The audio never leaves.
+- Watch history
+- Spudnik chats
+- Settings and saved websites
+- Paired devices
+- Media server sign-ins
 
-Run `uninstall.sh --everything` to delete all of it. In the app, **Clear Watch History** (with where you left each video) and **New Chat** clear those parts alone.
+Location: `~/.local/state/tv`. Speech recognition runs on your Mac. Audio is never uploaded.
 
-## What goes to the AI you choose
+**Delete everything:** run `uninstall.sh --everything`.<br>
+**Delete part of it:** use **Clear Watch History** or **New Chat** in the app.
 
-Spudnik uses your own Claude (Anthropic), Codex (OpenAI) or Antigravity (Google) account. When you ask him something, that company gets your message, pictures of the TV he looks at, what was said in a scene you ask about, and the captions he translates with the title of the film. So that he knows what you like, it also gets your saved websites, the services and libraries you have, what you told him to remember, and the last twelve things you watched. If you switch to another AI, it gets the last few messages of your chat, to carry on from there. Nothing passes through us. Their privacy policy and your account settings apply. Skip AI and nothing goes there.
+## Sent to your AI provider
 
-## What goes to other services
+Spudnik uses your own Claude (Anthropic), Codex (OpenAI) or Antigravity (Google) account. When you use him, your provider receives:
 
-Your Mac contacts each service directly, only for the job listed below. Like any website, it sees your internet address.
+- Your messages
+- Screenshots of the TV
+- Dialogue from scenes you ask about
+- Captions to translate, and the title
+- Your saved websites, streaming services and media libraries
+- What you asked him to remember
+- The last 12 things you watched
+- The last few chat messages, when you switch providers
 
-| Service | What it receives | When |
+Your provider's privacy policy applies. If you don't set up AI, nothing is sent.
+
+## Sent to other services
+
+Your Mac connects to these services directly. Each one can see your IP address.
+
+| Service | Data | When |
 |---|---|---|
-| anilist.co, tvmaze.com, en.wikipedia.org | Words you search for | You search for movies or shows, or open Search |
-| anilist.co, tvmaze.com, wikimedia.org | Which cover to fetch | A cover is shown for the first time |
-| archive.org | Words you search for, and the film you play | You browse or play from the Internet Archive |
-| itunes.apple.com, mzstatic.com (Apple) | Which TV app icons to fetch | You open Apps the first time |
+| anilist.co, tvmaze.com, en.wikipedia.org | Search words | You search, or open Search |
+| anilist.co, tvmaze.com, wikimedia.org | Cover image requests | A cover first appears |
+| archive.org | Search words and the film you play | You use the Internet Archive |
+| itunes.apple.com, mzstatic.com (Apple) | App icon requests | You first open Apps |
 | plex.tv | Your sign-in | You connect Plex |
-| Your Jellyfin or Plex server | What you play and your playback spot | You connect a server |
-| The websites you add or play from | The same data as watching there in a browser | You play a video from them |
-| Tailscale | Encrypted traffic over your own Tailscale account | You turn on Away From Home |
-| huggingface.co | A download request for the speech model | You first use captions or ask what was said |
-| couchpilot.smartfront.ai (hosted by Vercel) | A request for the page or the download | You visit our page or install from it |
-| astral.sh, ffmpeg.martin-riedl.de, claude.ai, chatgpt.com, antigravity.google | A download request for a needed tool | You install CouchPilot or connect an AI |
+| Your Jellyfin or Plex server | What you play and your position | You connect a server |
+| Websites you add or play from | The same data as in a browser | You play a video from them |
+| Tailscale | Encrypted traffic | You turn on Away From Home |
+| huggingface.co | Speech model download | You first use captions or ask what was said |
+| couchpilot.smartfront.ai (hosted by Vercel) | Page and download requests | You visit the website or install |
+| astral.sh, ffmpeg.martin-riedl.de, claude.ai, chatgpt.com, antigravity.google | Tool downloads | You install CouchPilot or connect an AI |
 
-YouTube, Netflix and other apps on your TV follow their own privacy policies.
+Apps on your TV, such as YouTube and Netflix, have their own privacy policies.
 
-## Signing in to websites
+## Website sign-ins
 
-When you sign in to a website you added, you type your password into the site's own page, in a window on your Mac. CouchPilot doesn't see or store the password. Like any browser, it keeps the site's cookies, which is how the site knows you next time. They stay on your Mac, in a folder only your account can open. They aren't encrypted by CouchPilot, so keep FileVault on. **Sign Out** beside the site deletes them, and so does removing the site. Spudnik's AI never gets them. If you choose **Use Chrome Sign-In**, the extension copies that one site's cookies and saved data from Chrome to CouchPilot on the same Mac. It never copies your Google account or any other site.
+- You sign in on the website's own page. CouchPilot does not see or store your password.
+- Cookies are stored on your Mac, in a folder only your account can open. CouchPilot does not encrypt them. Keep FileVault on.
+- Your AI provider never receives them.
+- **Sign Out**, or removing the site, deletes them.
+- **Use Chrome Sign-In** copies cookies and site data for that one site from Chrome. It does not copy your Google account or other sites.
 
-## The Chrome extension
+## Chrome extension
 
-The extension is optional. It spots video streams on pages you open so you can play them with one click. That list stays in Chrome's memory until you close Chrome. When you send a video to the TV, its stream goes to CouchPilot on the same Mac. When Spudnik looks for a title, he opens only the websites you added. Nothing goes anywhere else, and we never sell, share or use any of it for ads.
+- Optional.
+- Detects video streams on pages you open. The list stays in Chrome's memory until you quit Chrome.
+- Sends a video only to CouchPilot on the same Mac.
+- Spudnik can open only websites you added.
+- Data is never sold, shared or used for ads.
 
-## People you share with
+## Shared access
 
-Phones you pair can control the TV, talk to Spudnik and view your watch history. Movie Night guests can only vote and enter a name and a mood. Their moods go to the AI you chose, so Spudnik can pick for the room.
+- **Paired phones** can control the TV, use Spudnik and see your watch history.
+- **Movie Night guests** can vote and enter a name and a mood. Moods are sent to your AI provider.
 
-## Check it yourself
+## Verify
 
-Open a network monitor such as Little Snitch to watch every connection. With nothing playing and no AI at work, CouchPilot talks only to your TV and your own devices. Our automated tests also fail if the code holds any internet address missing from this page.
+- Watch connections with a network monitor such as Little Snitch.
+- Automated tests fail if the code contains an address that is not listed here.
 
 ## Changes and questions
 
-If this changes, we will post it here and in the app first. Questions: open an issue on CouchPilot's GitHub page.
+Changes are posted here and in the app first. For questions, open an issue on CouchPilot's GitHub page.

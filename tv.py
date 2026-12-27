@@ -7,8 +7,8 @@
 # ///
 """The `tv` command, and the one door into the package.
 
-This program is a gift: its maker gives it away at couchpilot.smartfront.ai and allows nobody else to sell it, republish
-it or put another license on it. A copy with a price, or without its notices, did not come from there.
+Free from couchpilot.smartfront.ai. Not open source. Its maker does not allow anyone else to sell it, republish it or
+change its license. A copy that is sold, or has no notices, is unauthorized.
 
 The app, its login item and the shell's `tv` all start this file by its path, and uv reads the lines above to run it.
 """

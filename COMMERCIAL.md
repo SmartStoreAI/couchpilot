@@ -1,41 +1,46 @@
-# What you may do with CouchPilot
+# License in plain words
 
-**CouchPilot is free for you to use at home. You may read all of its code. Nobody else may publish it or make money with it without our written agreement.**
+**Free for personal use. Not for sale. Not open source.**
 
-This page explains the rules in plain words. The legal terms are in [LICENSE.md](LICENSE.md), the PolyForm Strict License 1.0.0.
+Legal terms: [PolyForm Strict License 1.0.0](LICENSE.md), plus the two extra permissions below.
 
-## Free, no need to ask
+## Allowed
 
-- Using it at home, with your family and friends
-- Reading the code, learning from it, and checking that it is safe
-- Using it in a school, a charity, a public research organization or a government body
-- Sending friends to [couchpilot.smartfront.ai](https://couchpilot.smartfront.ai), where it is free for them too
+- Personal use at home
+- Reading and learning from the code, and checking its security
+- Use by schools, charities, public research organizations and government bodies
+- Sharing the link: [couchpilot.smartfront.ai](https://couchpilot.smartfront.ai)
 
-The license itself does not allow changes. We add two permissions to it:
+**Extra permissions:**
 
-- **You may change your own copy, for your own use at home.** The changed copy stays with you.
-- **You may make changes to send them back to us,** including in a fork on GitHub that you use only for that. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- Change your own copy, for your own use at home. Do not share the changed copy.
+- Change the code, or fork it on GitHub, only to send changes to this project. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Needs a paid license, in writing
+## Requires a written, paid license
 
-- Giving CouchPilot, or a changed version, to others, on a website, in a store, in a repository or on a device, **also for free and also under another name**
-- Selling it, or anything built from it
-- Putting it, or parts of it, in another product or service, also translated into another programming language
-- Using it in or for a business, such as a hotel, bar, gym, shop or office
-- Being paid to set it up, host it or build on it for others
+- Selling CouchPilot or anything built from it
+- Publishing or sharing CouchPilot or a changed version, **even for free or under another name**
+- Using any part of it in another product or service, including code translated into another programming language
+- Business use, for example in a hotel, bar, gym, shop or office
+- Paid setup, hosting or development for others
 
-## Never included
+## Never allowed
 
-The names **CouchPilot** and **Spudnik**, the Spudnik character, the logo, the film and the pictures. And nobody may remove the copyright lines, the credit in the app, or `ORIGINAL` and `ORIGINAL.sig`, which show whether a copy is ours. In the United States, removing such information to hide a copy breaks a law of its own (17 U.S.C. 1202).
+- Using the names **CouchPilot** or **Spudnik**, the character, the logo, the film or the pictures
+- Removing copyright notices, the credit in the app, `ORIGINAL` or `ORIGINAL.sig`. In the United States, removing copyright information to hide infringement is illegal (17 U.S.C. 1202)
 
-## Did somebody sell you this?
+## If you paid for CouchPilot
 
-Then you were cheated. CouchPilot costs nothing. Ask for your money back, get the real one at [couchpilot.smartfront.ai](https://couchpilot.smartfront.ai), and please tell us where you bought it, in an issue on GitHub. In the app, **Settings** says at the bottom whether a copy is original.
+You were cheated. CouchPilot is free.
 
-We act on copies: we ask stores, web shops, hosts and social networks to take them down, and we claim what is due.
+1. Ask for a refund.
+2. Get the original at [couchpilot.smartfront.ai](https://couchpilot.smartfront.ai).
+3. Report the seller in a GitHub issue.
 
-## How to get a license
+We send takedown requests to stores, hosts and social networks, and may claim damages.
 
-Open an issue on CouchPilot's GitHub page with the title **Commercial license**. Say who you are and what you want to do, and leave out anything confidential. Until we have both agreed in writing, you have no rights beyond the ones above.
+## Request a license
 
-If you are not sure which side you are on, ask first.
+Open a GitHub issue titled **Commercial license**. Include who you are and what you want to do. Do not include confidential information.
+
+No license exists until both sides agree in writing.
