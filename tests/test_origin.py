@@ -36,6 +36,13 @@ class Origin(unittest.TestCase):
         (self.folder / "a.py").write_text("print('hello')  # Remote Buddy Pro, $199")
         self.assertEqual(origin_of(self.folder, self.maker), "changed")
 
+    def test_something_added(self):
+        (self.folder / "web").mkdir()
+        (self.folder / "web" / "notes.txt").write_text("theirs")
+        self.assertEqual(origin_of(self.folder, self.maker), "original")
+        (self.folder / "web" / "extra.js").write_text("alert(1)")
+        self.assertEqual(origin_of(self.folder, self.maker), "changed")
+
     def test_a_list_of_somebody_elses(self):
         (self.folder / "a.py").write_text("x")
         self.sign({"a.py": hashlib.sha256(b"x").hexdigest()}, Ed25519PrivateKey.generate())

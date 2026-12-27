@@ -17,6 +17,8 @@ def answer(tools, request: object, agent: dict | None = None) -> dict | None:
     if "id" not in request:
         return None
     id_, method, params = request["id"], request.get("method"), request.get("params") or {}
+    if not isinstance(params, dict):
+        return failure(id_, BAD_REQUEST, "params is an object")
     result: dict
     match method:
         case "initialize":

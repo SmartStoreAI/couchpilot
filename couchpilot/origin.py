@@ -17,6 +17,9 @@ from .ed25519 import is_signed
 MAKER = b"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOEZyVlplPEn09MDAkPSy9Vf/JtC4B7xJCBn6YfOGeox"
 
 
+CODE = ("couchpilot", "web", "extension")
+
+
 def origin_of(folder: Path, maker: bytes = MAKER) -> str:
     """`original`, `changed`, or `unsigned` for a copy that does not say where it is from."""
     try:
@@ -30,7 +33,20 @@ def origin_of(folder: Path, maker: bytes = MAKER) -> str:
     if not is_signed(key, made, signature):
         return "changed"
     try:
-        for name, checksum in json.loads(made)["files"].items():
+        listed = json.loads(made)["files"]
+        code = (
+            p
+            for part in CODE
+            for p in (folder / part).rglob("*")
+            if p.suffix in (".py", ".js", ".html")
+        )
+        if any(
+            p.relative_to(folder).as_posix() not in listed
+            for p in code
+            if p.name != "config.local.js"
+        ):
+            return "changed"  # something was added that could run
+        for name, checksum in listed.items():
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != checksum:
                 return "changed"
     except (OSError, ValueError, KeyError):

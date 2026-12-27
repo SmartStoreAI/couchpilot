@@ -4,7 +4,7 @@
 
 import threading
 
-from couchpilot import store
+from couchpilot import settings, store
 from tests.support import Phone, make_films
 
 setUpModule = make_films
@@ -28,3 +28,13 @@ class Stores(Phone):
         for t in both:
             t.join()
         self.assertEqual((failed, store.read("both.json", {})), ([], {"n": 199}))
+
+    def test_a_damaged_store_is_an_empty_one(self):
+        folder = settings.state_dir()
+        for text in ("", "{", "5", "[]"):
+            (folder / "odd.json").write_text(text)
+            self.assertEqual(store.read("odd.json", {}), {}, text)
+        kept = (folder / "remote.key").read_text()
+        (folder / "remote.key").write_text("")
+        self.assertGreater(len(settings.key()), 20, "a key that was never written is made again")
+        (folder / "remote.key").write_text(kept)

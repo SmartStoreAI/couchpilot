@@ -47,6 +47,7 @@ Your Mac connects to these services directly. Each one can see your IP address.
 | Websites you add or play from | The same data as in a browser | You play a video from them |
 | Tailscale | Encrypted traffic | You turn on Away From Home |
 | huggingface.co | Speech model download | You first use captions or ask what was said |
+| dl.google.com (Google) | Tool download | You connect Screen Access |
 | couchpilot.smartfront.ai (hosted by Vercel) | Page and download requests | You visit the website or install |
 | astral.sh, ffmpeg.martin-riedl.de, claude.ai, chatgpt.com, antigravity.google | Tool downloads | You install CouchPilot or connect an AI |
 

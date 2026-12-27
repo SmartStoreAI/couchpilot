@@ -14,10 +14,12 @@ LOCK = threading.Lock()
 
 
 def read(name: str, empty: Any) -> Any:
+    """`empty` also stands in for a damaged file, and says what kind of thing belongs in it."""
     try:
-        return json.loads((settings.state_dir() / name).read_text())
+        data = json.loads((settings.state_dir() / name).read_text())
     except (OSError, ValueError):
         return empty
+    return data if empty is None or type(data) is type(empty) else empty
 
 
 def write(name: str, data: Any) -> None:

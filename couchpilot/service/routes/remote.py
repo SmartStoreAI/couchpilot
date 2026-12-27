@@ -19,7 +19,9 @@ def not_volume(key: object) -> None:
 
 @post("/api/keys")
 def keys(app: App, request: Request) -> Any:
-    pressed = request.said.get("keys") or []
+    pressed = request.said.get("keys")
+    if not isinstance(pressed, list):
+        raise Refusal("invalid_value", "keys is a list")
     for key in pressed:
         not_volume(key)
     app.couch.clicker.keys([str(key) for key in pressed][:8])

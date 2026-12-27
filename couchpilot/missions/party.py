@@ -61,7 +61,11 @@ class Party:
         """A guest's own token, or None. The code serves the whole room, for as long as the night lasts; a phone that
         comes back (`was`: its token) gets its own seat."""
         with self.lock:
-            if not self.live() or not code or not secrets.compare_digest(code, self.code or ""):
+            if (
+                not self.live()
+                or not code
+                or not secrets.compare_digest(code.encode(), (self.code or "").encode())
+            ):
                 return None
             name = UNSAFE.sub("", str(name)).strip()[:20] or "Someone"
             if was in self.people:

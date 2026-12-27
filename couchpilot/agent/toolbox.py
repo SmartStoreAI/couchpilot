@@ -170,7 +170,12 @@ class Toolbox:
         about = f"App in front on the TV: {app}.{playing}"
         try:
             shot = senses.image(self.couch.screen())
-        except Refusal:
+        except Refusal as r:
+            if r.code in ("missing_tool", "tv_unreachable"):
+                return about + (
+                    " The TV's screen cannot be read, because Screen Access is not set up. Tell the person: "
+                    "in CouchPilot, open Settings, Screen Access. Until then go by the app's name and what they see."
+                )
             return about + (
                 " This app does not allow pictures of its screen, so go by its name and ask the "
                 "person what they see."

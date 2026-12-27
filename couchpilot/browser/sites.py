@@ -20,12 +20,15 @@ def sites() -> list[dict]:
 
 def add_site(typed: str) -> None:
     """Only the page's own button calls this. The agent can propose a site, never add one."""
-    u = urlsplit(typed if "://" in typed else "https://" + typed)
+    try:
+        u = urlsplit(typed if "://" in typed else "https://" + typed)
+        port = f":{u.port}" if u.port else ""
+    except ValueError as e:
+        raise Refusal("invalid_value", "Invalid website URL") from e
     host = (u.hostname or "").lower().removeprefix("www.")
     named = "." in host or host == "localhost"
     if u.scheme not in ("http", "https") or not named or not re.fullmatch(r"[a-z0-9.-]+", host):
         raise Refusal("invalid_value", "Invalid website URL")
-    port = f":{u.port}" if u.port else ""
     url = f"{u.scheme}://{u.hostname}{port}/"
 
     def added(every: list[dict]) -> list[dict]:

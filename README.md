@@ -25,6 +25,7 @@ AI features need a Claude, Codex or Antigravity account. The remote and casting 
 | **Mac** | macOS 13 or later, Apple silicon or Intel |
 | **TV** | Google TV, Android TV or Chromecast |
 | **Network** | Mac and TV on the same network |
+| **USB or Wireless debugging** (optional) | Lets Spudnik see the TV's screen. Needed for menus, TV settings, searching inside apps such as YouTube, and picture settings. [How to turn it on](docs/GUIDE.md#screen-access) |
 
 ## Install
 

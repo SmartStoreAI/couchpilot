@@ -67,7 +67,7 @@ class KeyShell:
 
     def open(self) -> None:
         for host in self.hosts():
-            tv = f"{host}:{adb.PORT}"
+            tv = adb.door(host) or f"{host}:{adb.PORT}"
             if not self.is_up(tv):
                 self.run("disconnect", tv)
                 self.run("connect", tv)

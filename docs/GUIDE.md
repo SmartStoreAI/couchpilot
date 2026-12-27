@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 -->
 # Guide
 
-[Setup](#setup) · [Use](#use) · [Remote access](#remote-access) · [Troubleshooting](#troubleshooting)
+[Setup](#setup) · [Screen Access](#screen-access) · [Use](#use) · [Remote access](#remote-access) · [Troubleshooting](#troubleshooting)
 
 ## Setup
 
@@ -14,11 +14,32 @@ Open **Settings** and complete **Finish Setup**. If macOS asks for access to you
 | **Remote** | Enter the code shown on your TV |
 | **Phone** | Scan the QR code |
 | **AI** (optional) | Choose Claude, Codex or Antigravity, then sign in |
-| **Websites** (optional) | Add a site. Press **Sign In** if it needs an account |
 | **Chrome extension** (optional) | Install it to cast from Chrome |
+| **Screen Access** (optional) | Let Spudnik see the TV's screen. See below |
 
+- To add a website: **Settings > Websites**. Press **Sign In** if it needs an account.
 - AI use counts towards your own plan. Claude also accepts an Anthropic API key.
 - For sites that use **Sign in with Google**: sign in to the site in Chrome, then choose **Use Chrome Sign-In**.
+
+## Screen Access
+
+Optional. Uses Android's USB debugging or Wireless debugging over your network. No cable needed.
+
+| Needs Screen Access | Works without it |
+|---|---|
+| Reading menus and TV settings | Casting and the remote |
+| Searching by sight inside apps such as YouTube | Opening apps and titles |
+| Questions about what a TV app is showing | Questions about videos you cast |
+| Picture settings (TCL) | Captions, scene search, Movie Night, volume, sleep timer |
+
+1. On your TV: **Settings > System > About**. Select **Android TV OS build** 7 times.
+2. **Settings > System > Developer options**. Turn on **USB debugging**, and **Wireless debugging** if your TV has it.
+3. In CouchPilot: **Settings > Screen Access > Connect**.
+4. If your TV asks, select **Always allow**, then **OK**. If CouchPilot asks for a code: on your TV, open **Wireless debugging > Pair device with pairing code** and enter it.
+
+- Menu names vary by brand. Older TVs: **Settings > Device Preferences > About > Build**.
+- The first time, CouchPilot downloads [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) from Google (17 MB), under [Google's terms](https://developer.android.com/studio/terms).
+- To remove access, turn off debugging on your TV.
 
 ## Use
 
@@ -93,6 +114,7 @@ Create a key for Claude Code, Codex, Antigravity or any MCP agent under **Settin
 | **Video stopped** | Wait a few seconds. Then press **Resume**, or ask Spudnik to fix it |
 | **Phone can't turn on the TV** | On the TV: **Settings > System > Power & Energy > Energy Modes > Optimized**. Names vary by brand. Uses slightly more power |
 | **TV not found** | Check that the TV is on and on the same network. On your Mac: **System Settings > Privacy & Security > Local Network**, turn on CouchPilot |
+| **Spudnik can't see the TV** | Set up [Screen Access](#screen-access). Netflix and other protected video always appears black |
 | **Not running after a restart** | Log in to your Mac and wait a few seconds |
 | **Chrome extension is outdated** | Press reload on **CouchPilot TV** at `chrome://extensions` |
 

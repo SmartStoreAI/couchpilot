@@ -259,6 +259,9 @@ input[type="range"]::-webkit-slider-thumb {
 .pill:active {
   background: var(--press);
 }
+.pill[aria-disabled="true"] {
+  opacity: 0.45;
+}
 .pill.ink {
   background: var(--ink);
   color: var(--on-ink);

@@ -35,21 +35,31 @@ async function ready(quiet) {
         "Enable Developer mode in Chrome and load the folder",
         chromeButton,
       ],
+      [
+        "screen",
+        "Turn on Screen Access",
+        "Optional. Lets Spudnik see your TV's screen",
+        screenAccess,
+      ],
     ],
     ok = k => (k === "mind" ? r.mind === "ready" : !!r[k]),
-    left = steps.filter(([k]) => !ok(k)).length;
+    waiting = steps.filter(([k]) => !ok(k)).length,
+    left = steps.filter(([k]) => !ok(k) && k !== "screen").length; // that one is optional
   const t = document.querySelector("[data-tab=setup]");
   t.querySelector(".dot")?.remove();
   if (left) t.append(el("i", "dot", left));
-  $("getready").hidden = !left || !!opened;
-  $("getready").left = left;
+  $("getready").hidden = !waiting || !!opened;
+  $("getready").left = waiting;
+  stand("screen", r.screen ? "On" : "Off", !r.screen);
   if (quiet) return;
   $("readynote").textContent =
     !ok("tv") || !ok("remote")
       ? "Select and pair your TV to start using the remote."
       : left > 1
         ? `${left} steps left`
-        : "1 step left";
+        : left
+          ? "1 step left"
+          : "Optional";
   $("readylist").replaceChildren(
     ...steps
       .filter(([k]) => !ok(k))
@@ -68,7 +78,13 @@ async function ready(quiet) {
           const b = el(
             "button",
             "pill",
-            k === "chrome" ? "Show Me" : k === "mind" ? "Choose" : "Start",
+            k === "chrome"
+              ? "Show Me"
+              : k === "screen"
+                ? "Set Up"
+                : k === "mind"
+                  ? "Choose"
+                  : "Start",
           );
           b.onclick = async () => {
             try {

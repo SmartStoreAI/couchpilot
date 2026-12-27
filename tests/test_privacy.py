@@ -34,6 +34,7 @@ class Privacy(unittest.TestCase):
             "tailscale.com",
             "www.w3.org",
             "www.apple.com",
+            "developer.android.com",
         }
         for p in ours:
             text = p.read_text()

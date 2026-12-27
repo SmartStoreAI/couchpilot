@@ -37,6 +37,7 @@ An original copy prints `Good "couchpilot" signature`.
 - **Local traffic is not encrypted.** Do not use CouchPilot on public Wi-Fi without Tailscale.
 - **Paired devices have full control** of the TV and can use your AI plan.
 - **Spudnik uses your account on websites you add.** Do not add your bank or email.
+- **Debugging gives full control of the TV** to every computer you approve on it. USB debugging is not encrypted. Turn it on only on a network you trust. It is optional.
 - **Prompt injection is possible.** A malicious web page could mislead Spudnik. He asks before confirming anything in shops and settings.
 
 ## Report a security issue

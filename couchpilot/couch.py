@@ -40,6 +40,7 @@ from .control.apps import (
 from .control.clicker import make_clicker
 from .control.keys import KEYS
 from .control.picture import Picture
+from .control.screen_access import ScreenAccess
 from .missions.captions import Captions
 from .missions.gallery import Gallery
 from .missions.lineup import Lineup
@@ -83,6 +84,7 @@ class Couch:
         self.night, self.party = Night(), Party(self)
         self.shelf, self.backdrop, self.tools = Shelf(), Backdrop(), Toolbox(self)
         self.chat = Chat(self)
+        self.access = ScreenAccess(self.host)
         (settings.state_dir() / "shots").mkdir(exist_ok=True)
 
     def host(self) -> str:
@@ -119,8 +121,9 @@ class Couch:
             return heard["app"], short_name(heard["app"])
 
     def front_by_adb(self) -> tuple[str | None, str]:
-        said = self.shell("dumpsys activity activities | grep -m1 topResumedActivity")
-        m = re.search(r"topResumedActivity=.*? u0 ([\w.]+)/", said)
+        # Android 9 says mResumedActivity, later ones topResumedActivity; the user is 0 on a TV with one profile.
+        said = self.shell("dumpsys activity activities | grep -m1 -E '(top|m)ResumedActivity'")
+        m = re.search(r"ResumedActivity.*? u\d+ ([\w.]+)/", said)
         return (m[1], short_name(m[1])) if m else (None, "unknown")
 
     def elsewhere(self) -> bool:
@@ -147,6 +150,8 @@ class Couch:
     def screen(self) -> bytes:
         """A picture of the TV's screen. Protected video is black in it."""
         png = adb("exec-out", "screencap", "-p", host=self.host(), binary=True)
+        # Android 14 and later first writes a warning when the TV has more than one display.
+        png = png[max(0, png.find(b"\x89PNG")) :]
         to_jpeg = ["-f", "png_pipe", "-i", "-", "-vf", "scale=1280:-2", "-q:v", "4", "-f", "mjpeg"]
         r = subprocess.run(
             [tool("ffmpeg"), "-v", "error", *to_jpeg, "-"],

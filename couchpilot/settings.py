@@ -74,7 +74,8 @@ def state_dir() -> Path:
 def config() -> dict:
     """What was chosen once and kept: {"tv_name"}."""
     try:
-        return json.loads((state_dir() / "config.json").read_text())
+        said = json.loads((state_dir() / "config.json").read_text())
+        return said if isinstance(said, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -86,7 +87,7 @@ def port() -> int:
 def key() -> str:
     """The key for programs on this Mac: the extension, the agent and `tv`. It works from nowhere else."""
     file = state_dir() / "remote.key"
-    if not file.exists():
+    if not file.exists() or not file.stat().st_size:
         with os.fdopen(os.open(file, os.O_WRONLY | os.O_CREAT, 0o600), "w") as out:
             out.write(secrets.token_urlsafe(18))
     return file.read_text()

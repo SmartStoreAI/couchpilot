@@ -45,7 +45,10 @@ async function api(path, body) {
   }
   if (r.status === 403) location.reload();
   const j = await r.json();
-  if (j.error) throw new Error([j.error.message, j.error.hint].filter(Boolean).join(". "));
+  if (j.error) {
+    const said = [j.error.message, j.error.hint].filter(Boolean).join(". ");
+    throw Object.assign(new Error(said), { code: j.error.code });
+  }
   return j;
 }
 let sayTimer;

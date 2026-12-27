@@ -376,6 +376,79 @@
         </div>
         <ul class="list card" id="devices"></ul>
       </section>
+      <section class="set sub" id="screen" hidden>
+        <h2>Screen Access</h2>
+        <p class="t2">
+          Lets Spudnik see your TV's screen: menus, settings and apps like YouTube. Also needed for
+          picture settings on TCL TVs. Everything else works without it.
+        </p>
+        <ul class="list card" id="screensteps">
+          <li>
+            <div class="item">
+              <span>
+                <b>1. Unlock Developer options</b>
+                <span class="t13 t2">
+                  On your TV: Settings → System → About. Select Android TV OS build 7 times. Older
+                  TVs: Device Preferences → About → Build.
+                </span>
+              </span>
+            </div>
+          </li>
+          <li>
+            <div class="item">
+              <span>
+                <b>2. Turn on USB debugging</b>
+                <span class="t13 t2">
+                  In Settings → System → Developer options. No cable needed. If your TV has Wireless
+                  debugging, turn that on too.
+                </span>
+              </span>
+            </div>
+          </li>
+          <li>
+            <div class="item">
+              <span>
+                <b>3. Connect</b>
+                <span class="t13 t2">
+                  Press Connect. If your TV asks, select Always allow, then OK.
+                </span>
+              </span>
+            </div>
+          </li>
+        </ul>
+        <p id="screensaid" class="t2" role="status" tabindex="-1" style="margin: 14px 0"></p>
+        <form id="screenpair" class="card" hidden style="margin-bottom: 14px; padding: 16px">
+          <p class="t2" style="margin: 0 0 10px">
+            On your TV: Developer options → Wireless debugging → Pair device with pairing code. Keep
+            the code on the screen and enter it here.
+          </p>
+          <input
+            class="field"
+            id="screencode"
+            inputmode="numeric"
+            maxlength="7"
+            placeholder="6-digit code"
+            aria-label="Pairing code from your TV"
+            autocomplete="off"
+          />
+          <div class="line" style="margin-top: 10px">
+            <button class="pill ink" type="submit">Pair</button>
+          </div>
+        </form>
+        <div class="line"><button class="pill ink" id="screengo">Connect</button></div>
+        <div id="screenterms">
+          <p class="t13 t2" style="margin: 14px 0 10px">
+            Connect downloads Google's Android Platform-Tools (17 MB). By pressing it, you agree to
+            Google's terms.
+          </p>
+          <div class="line">
+            <button type="button" class="pill" id="screenread">Read Terms</button>
+          </div>
+        </div>
+        <p class="t13 t2" style="margin-top: 14px">
+          To remove access, turn off debugging on your TV.
+        </p>
+      </section>
       <section class="set sub" id="brain" hidden>
         <h2>AI Model</h2>
         <p class="t2">
@@ -736,6 +809,7 @@
   <script src="js/settings-services.js"></script>
   <script src="js/settings-agents.js"></script>
   <script src="js/settings-devices.js"></script>
+  <script src="js/settings-screen.js"></script>
   <script src="js/settings-finish.js"></script>
   <script src="js/start.js"></script>
 </html>

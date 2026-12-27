@@ -14,6 +14,7 @@ import gzip
 import hmac
 import json
 import os
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -109,12 +110,12 @@ class Handler(BaseHTTPRequestHandler):
         # X-TV cannot be sent by another site's page without a permission this server never gives.
         # Other agents do not know of it; their door turns away whatever comes from a web page.
         marked = self.headers.get("X-TV") == "1" or self.path == "/agent/mcp"
-        if not length.isdigit() or int(length) > MOST_BODY or not marked:
+        if not re.fullmatch(r"[0-9]{1,9}", length) or int(length) > MOST_BODY or not marked:
             self.close_connection = True
             return self.send(refusal(400, "invalid_value", "bad request"))
         try:
             body = json.loads(self.rfile.read(int(length)))
-        except ValueError:
+        except (ValueError, RecursionError):
             body = None
         if not isinstance(body, dict):
             return self.send(refusal(400, "invalid_value", "send a JSON object"))
@@ -124,14 +125,14 @@ class Handler(BaseHTTPRequestHandler):
         return Request(self.command, self.path, self.headers, self.client_address[0], body)
 
     def answer(self, request: Request) -> None:
-        reply = self.call(routing.find(routing.OPEN, request), request)
-        if reply is not None:
-            return self.send(reply)
-        if not self.let_in(request):
-            if request.body is None and request.path in ("/", "/home"):
-                return self.send(pages.small("pair.html", 403))
-            return self.send(refusal(403, "forbidden", "This device isn't paired."))
         try:
+            reply = self.call(routing.find(routing.OPEN, request), request)
+            if reply is not None:
+                return self.send(reply)
+            if not self.let_in(request):
+                if request.body is None and request.path in ("/", "/home"):
+                    return self.send(pages.small("pair.html", 403))
+                return self.send(refusal(403, "forbidden", "This device isn't paired."))
             reply = self.call(routing.find(routing.ROUTES, request), request)
             if reply is None:
                 reply = refusal(404, "not_found", "no such page")

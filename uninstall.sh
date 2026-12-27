@@ -26,6 +26,7 @@ J
 }
 
 {  # read whole before it starts, since it can remove the folder it is in
+if installing; then say "$name is being installed. Wait for it to finish, then try again."; exit 1; fi
 port=$(sed -n "s/^export TV_PORT='\([0-9]*\)'$/\1/p" "$app/Contents/Resources/run" 2>/dev/null || true)
 [ "$(bundle_id "$app")" != "$id" ] || stop_sharing
 stop_agent "$id"
@@ -50,10 +51,12 @@ if [ "${1:-}" = --everything ]; then
 elif [ -d "$state" ]; then
   say "Settings kept in $state"
   [ ! -d "$kept" ] || say "Website sign-ins kept in $kept"
-  say "To delete them, run this with --everything."
+  say "To delete them, paste this in Terminal:"
+  say "rm -r \"$state\"$([ ! -d "$kept" ] || printf ' "%s"' "$kept")"
 fi
 say "Remove the Chrome extension manually: chrome://extensions"
 say "Not removed: uv and your AI tools."
+[ ! -x "$here/tools/platform-tools/adb" ] || "$here/tools/platform-tools/adb" kill-server </dev/null >/dev/null 2>&1 || true
 gone "$here/tools"; gone "$here/extension/config.local.js"
 [ ! -f "$place/.couchpilot" ] || gone "$place"
 exit

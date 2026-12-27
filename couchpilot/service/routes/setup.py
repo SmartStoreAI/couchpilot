@@ -42,7 +42,20 @@ def ready(app: App, request: Request) -> Any:
         "mindname": mind.label,
         # Our own browser does what the extension did for Spudnik, so with it nothing is left to install.
         "chrome": app.couch.bridge.answers(ANSWERS),
+        "screen": app.couch.access.was_on(),
     }
+
+
+@get("/api/screen")
+def screen(app: App, request: Request) -> Any:
+    """How far Screen Access is."""
+    return {"state": app.couch.access.state()}
+
+
+@post("/api/screen")
+def allow_screen(app: App, request: Request) -> Any:
+    app.couch.access.start(str(request.said.get("code") or "").replace(" ", ""))
+    return {"state": "getting"}
 
 
 # ---------- sites, services and what he remembers ----------

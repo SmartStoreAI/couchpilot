@@ -55,7 +55,7 @@ def party_code(app: App, request: Request) -> Any:
 def change_party(app: App, request: Request) -> Any:
     party, said = app.couch.party, request.said
     if request.guest:
-        if "n" in said:
+        if isinstance(said.get("n"), int):
             party.vote(request.guest, int(said["n"]), said.get("yes") is True)
         if "mood" in said:
             party.mood(request.guest, said["mood"])

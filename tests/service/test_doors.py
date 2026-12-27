@@ -14,6 +14,20 @@ setUpModule = make_films
 
 
 class Doors(Phone):
+    def test_odd_requests_get_an_answer(self):
+        """From outside or by a slip of the thumb: a refusal, never a fault or a dropped line."""
+        inside = {"X_Key": self.key, "X_TV": "1"}
+        for path, body, wanted in (
+            ("/api/sites", {"add": "example.com:99999"}, 409),
+            ("/api/sites", {"add": "http://["}, 409),
+            ("/api/keys", {"keys": 5}, 409),
+            ("/api/screen", {"code": "12"}, 409),
+        ):
+            self.assertEqual(self.ask(path, body, **inside)[0], wanted, (path, body))
+        c = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
+        c.request("POST", "/api/pair", "[" * 60000, {"X-TV": "1"})
+        self.assertEqual(c.getresponse().status, 400)
+
     def test_only_with_the_key(self):
         good = {"X_Key": self.key, "X_TV": "1"}
         for path, body in (

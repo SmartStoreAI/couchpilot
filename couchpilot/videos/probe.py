@@ -13,8 +13,10 @@ from ..refusals import Refusal
 from ..settings import ROOT
 from .files import MIME
 
-# An app opened from Finder does not have Homebrew on its PATH. The last is the installer's own copy.
-ALSO_IN = f":/opt/homebrew/bin:/usr/local/bin:{ROOT}/tools"
+# The installer's own copy comes first: it is only there when the Mac had none that works. An app opened from Finder
+# does not have Homebrew on its PATH.
+OURS, ALSO_IN = f"{ROOT}/tools:", ":/opt/homebrew/bin:/usr/local/bin"
+AGAIN = "Install CouchPilot again. Your settings are kept."
 ASKED = (
     "format=duration:"
     "stream=codec_type,codec_name,height,width,avg_frame_rate:"
@@ -23,11 +25,15 @@ ASKED = (
 
 
 def tool(name: str) -> str:
-    path = shutil.which(name, path=os.environ.get("PATH", "") + ALSO_IN)
+    path = shutil.which(name, path=OURS + os.environ.get("PATH", "") + ALSO_IN)
     if not path:
-        hint = "Run install.sh again to install it."
-        raise Refusal("missing_tool", f"{name} isn't installed", hint, ["brew install ffmpeg"])
+        raise Refusal("missing_tool", f"{name} isn't installed", AGAIN, ["brew install ffmpeg"])
     return path
+
+
+def works(program: str) -> bool:
+    """A Homebrew update can leave a program without a library it needs. Then no file is to blame."""
+    return not subprocess.run([program, "-version"], capture_output=True, timeout=20).returncode
 
 
 def convert_command(file: Path | str) -> str:
@@ -57,6 +63,8 @@ def probe(file: Path) -> dict:
             timeout=20,
             stdin=subprocess.DEVNULL,
         )
+        if not r.stdout and not works(ask[0]):
+            raise Refusal("missing_tool", "ffprobe on this Mac doesn't start", AGAIN)
         info = json.loads(r.stdout or "{}")
     except (subprocess.TimeoutExpired, ValueError):
         info = {}
