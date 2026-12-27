@@ -1,0 +1,269 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* dock: three places in a capsule of glass, and search beside it in the same glass. Search opens where it stands: the capsule gathers into the way back, and the round button becomes the field, under the thumb. */
+#dock {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: var(--low);
+  display: flex;
+  gap: 10px;
+  padding: 0 20px;
+  --open: 320ms var(--out);
+}
+#tabs,
+#hunt {
+  position: relative;
+  height: var(--bar);
+  border-radius: calc(var(--bar) / 2);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255/0.07),
+    0 14px 34px rgb(0 0 0/0.75);
+}
+#tabs {
+  flex: 1 1 0;
+  min-width: var(--bar);
+  display: flex;
+  padding: 4px;
+  transition: flex-grow var(--open);
+}
+#hunt {
+  flex: 0 1 var(--bar);
+  min-width: var(--bar);
+  display: flex;
+  align-items: center;
+  transition: flex-grow var(--open);
+}
+#dock::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -28px 0 calc(-1 * var(--low));
+  pointer-events: none;
+  background: linear-gradient(
+    transparent,
+    color-mix(in oklab, var(--bg) 70%, transparent) 45%,
+    var(--bg)
+  );
+} /* what scrolls under the glass fades out first */
+.hunting #tabs {
+  flex-grow: 0;
+  flex-basis: var(--bar);
+}
+.hunting #hunt {
+  flex-grow: 1;
+}
+#tabs button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 27px;
+  color: #8a8882;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms ease-out;
+}
+#tabs button[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+}
+#tabs svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 1.8;
+  flex: none;
+  transition: scale 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+#tabs .in {
+  fill: none;
+}
+/* where you are is in colour, everywhere else is a line: the same drawing, filled in */
+#tabs [aria-current="page"] svg,
+#back svg {
+  scale: 1.1;
+}
+#tabs [aria-current="page"] .body,
+#back .body {
+  fill: var(--c);
+  stroke: var(--c);
+}
+#tabs [aria-current="page"] .in,
+#back .in {
+  stroke: var(--on-ink);
+  fill: var(--on-ink);
+}
+.hunting #hunt .rim {
+  stroke: url(#silk);
+}
+.hunting #hunt .grip {
+  stroke: url(#silk);
+}
+#slide {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 27px;
+  background: rgb(255 255 255/0.1);
+  transition:
+    translate var(--open),
+    opacity 150ms ease-out;
+}
+#tabs #back {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  color: var(--text);
+  opacity: 0;
+  visibility: hidden;
+}
+.hunting #tabs button,
+.hunting #slide {
+  opacity: 0;
+  visibility: hidden;
+}
+.hunting #tabs #back {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 150ms;
+}
+#hunt svg {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  margin-left: calc((var(--bar) - 25px) / 2);
+  stroke-width: 2;
+}
+#find {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin-left: 10px;
+  border: 0;
+  background: none;
+  outline: 0;
+  font-size: 17px;
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms ease-out;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#find::placeholder {
+  color: var(--text2);
+  opacity: 1;
+}
+#find::-webkit-search-cancel-button {
+  display: none;
+}
+.hunting #find {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 150ms;
+}
+.hunting #hunt svg {
+  color: var(--text2);
+}
+#find:focus-visible {
+  outline: 0;
+}
+#hunt:has(#find:focus) {
+  outline: 1.5px solid var(--text);
+  outline-offset: -1.5px;
+}
+#hunt:active:not(:focus-within) {
+  scale: 0.98;
+}
+#hunt button {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.hunting #lens {
+  display: none;
+}
+#hunt #wipe {
+  inset: 0 4px 0 auto;
+  width: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--text2);
+}
+#wipe svg {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+#hunt:has(#find:placeholder-shown) #wipe,
+#app:not(.hunting) #wipe {
+  display: none;
+}
+.hunting #hunt:has(#find:not(:placeholder-shown)) {
+  padding-right: 48px;
+}
+@media (max-width: 345px) {
+  #dock {
+    padding: 0 10px;
+    gap: 8px;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+#say {
+  position: absolute;
+  z-index: 5;
+  left: 20px;
+  right: 20px;
+  bottom: calc(var(--bar) + var(--low) + 12px);
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 14px;
+  box-shadow: var(--raised);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#say span {
+  flex: 1;
+}
+#ask:not([hidden]) ~ #say {
+  bottom: calc(var(--bar) + var(--low) + 122px);
+}
+.typing:not(.hunting) #dock {
+  display: none;
+}
+.typing:not(.hunting) {
+  --bar: 0px;
+  --low: 0px;
+}
+.typing.hunting {
+  --low: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}

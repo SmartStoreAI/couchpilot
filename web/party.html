@@ -1,0 +1,426 @@
+<!doctype html>
+<!-- Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. -->
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
+  <title>Movie Night</title>
+  <link rel="icon" href="/icon.png" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    html,
+    body {
+      height: 100%;
+      overscroll-behavior: none;
+    }
+    body {
+      background: #000;
+      color: #f4f3ef;
+      font:
+        17px/1.45 -apple-system,
+        system-ui,
+        sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    main {
+      height: 100dvh;
+      max-width: 440px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 18px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: scale 150ms;
+    }
+    button:active {
+      scale: 0.94;
+    }
+    :focus-visible {
+      outline: 3px solid #f4f3ef;
+      outline-offset: 3px;
+    }
+    #spud {
+      width: min(230px, 30dvh);
+      margin: auto 0 4px;
+      filter: drop-shadow(0 0 44px rgb(255 190 130/0.12));
+    }
+    h1 {
+      font-size: 34px;
+      line-height: 1.06;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    p {
+      color: #98968f;
+      text-wrap: balance;
+      margin-top: 6px;
+    }
+    .field {
+      width: 100%;
+      height: 54px;
+      margin-top: 14px;
+      padding: 0 18px;
+      border-radius: 16px;
+      border: 0;
+      background: #19191b;
+      text-align: center;
+      outline-offset: 0;
+    }
+    ::placeholder {
+      color: #98968f;
+      opacity: 1;
+    }
+    .go {
+      width: 100%;
+      min-height: 56px;
+      margin-top: 14px;
+      border-radius: 28px;
+      background: #f4f3ef;
+      color: #0b0b0c;
+      font-weight: 700;
+    }
+    .rest {
+      margin-bottom: auto;
+    }
+    #room {
+      font-size: 15px;
+    }
+    #deck {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      margin: 14px 0;
+    }
+    .card {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: min(100%, calc((100dvh - 330px) * 0.72));
+      max-height: 100%;
+      border-radius: 24px;
+      overflow: hidden;
+      background: #141416;
+      box-shadow: 0 18px 40px rgb(0 0 0/0.45);
+      display: flex;
+      align-items: flex-end;
+      touch-action: none;
+      cursor: grab;
+      will-change: transform;
+    }
+    .card img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    .card div {
+      position: relative;
+      width: 100%;
+      padding: 70px 20px 20px;
+      text-align: left;
+      background: linear-gradient(transparent, rgb(0 0 0/0.92) 58%);
+    }
+    .card h2 {
+      font-size: 25px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .card p {
+      margin-top: 5px;
+      font-size: 16px;
+      color: #d9d6cf;
+    }
+    .card em {
+      position: absolute;
+      top: 26px;
+      padding: 5px 14px;
+      border: 4px solid;
+      border-radius: 12px;
+      font-style: normal;
+      font-weight: 800;
+      font-size: 27px;
+      opacity: 0;
+    }
+    .card .yes {
+      left: 20px;
+      color: #ff8f3c;
+      rotate: -14deg;
+    }
+    .card .no {
+      right: 20px;
+      color: #f4f3ef;
+      rotate: 14deg;
+    }
+    .two {
+      display: flex;
+      gap: 26px;
+    }
+    .two button {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: #19191b;
+      display: grid;
+      place-items: center;
+    }
+    .two svg {
+      width: 34px;
+      height: 34px;
+      fill: none;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #quip {
+      min-height: 44px;
+      margin-top: 12px;
+      font-size: 15px;
+      color: #ff8f3c;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+  <main>
+    <img id="spud" src="/hello.webp" alt="Spudnik, your potato co-pilot" />
+    <form id="join" class="rest">
+      <h1>Movie Night</h1>
+      <p>Swipe on Spudnik's picks. The first match everyone likes plays automatically.</p>
+      <input
+        class="field"
+        id="name"
+        maxlength="20"
+        placeholder="Your name"
+        aria-label="Your name"
+        autocomplete="given-name"
+        required
+      />
+      <input
+        class="field"
+        id="mood"
+        maxlength="80"
+        placeholder="What are you in the mood for? (optional)"
+        aria-label="Mood or genre"
+      />
+      <button class="go">Join Movie Night</button>
+      <p id="oops" role="alert"></p>
+    </form>
+    <section id="wait" class="rest" hidden>
+      <h1 id="head"></h1>
+      <p id="sub"></p>
+      <p id="room"></p>
+    </section>
+    <h1 id="ask" style="font-size: 20px" hidden></h1>
+    <div id="deck" hidden></div>
+    <div class="two" id="two" hidden>
+      <button id="no" aria-label="Pass">
+        <svg viewBox="0 0 24 24" stroke="#f4f3ef"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <button id="yes" aria-label="Like">
+        <svg viewBox="0 0 24 24" stroke="#ff7d1c"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg>
+      </button>
+    </div>
+    <p id="quip" aria-live="polite" hidden></p>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id),
+      el = (t, x) => {
+        const e = document.createElement(t);
+        if (x != null) e.textContent = x;
+        return e;
+      },
+      code = new URLSearchParams(location.search).get("c");
+    let s = null,
+      gone = {},
+      dealt = "",
+      inside = false;
+    const post = (p, b) =>
+      fetch(p, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-TV": "1" },
+        body: JSON.stringify(b),
+      });
+    async function look() {
+      try {
+        const r = await fetch("/api/party");
+        if (r.ok) {
+          s = await r.json();
+          if (s.me) {
+            inside = true;
+            draw();
+          }
+        } else if (inside) {
+          over();
+          return;
+        }
+      } catch {}
+      setTimeout(look, 1200);
+    }
+    function over() {
+      screen("wait");
+      $("head").textContent = "That's a wrap";
+      $("sub").textContent = "Movie Night has ended. Thanks for playing!";
+      $("room").textContent = "";
+    }
+    function screen(n) {
+      $("join").hidden = n !== "join";
+      $("wait").hidden = n !== "wait";
+      $("spud").hidden = n === "deck";
+      for (const i of ["ask", "deck", "two"]) $(i).hidden = n !== "deck";
+    }
+    function draw() {
+      const q = s.quips?.at(-1);
+      $("quip").hidden = !q;
+      if (q) $("quip").textContent = "\u201c" + q.text + "\u201d";
+      $("room").textContent =
+        "On the couch: " + s.people.map(p => p.name + (p.done ? " \u2713" : "")).join(", ");
+      const key = JSON.stringify(s.picks);
+      if (key !== dealt) {
+        dealt = key;
+        gone = { ...s.mine };
+        $("deck").replaceChildren();
+      }
+      if (s.winner !== null) {
+        screen("wait");
+        $("head").textContent = s.picks[s.winner].title + " it is!";
+        $("sub").textContent = "Dim the lights. Grab the snacks.";
+        const p = s.picks[s.winner].poster;
+        $("spud").src = p ? `/art/${p}.jpg` : "/icon.png";
+        return;
+      }
+      $("spud").src = "/icon.png";
+      if (!s.picks.length) {
+        screen("wait");
+        $("head").textContent = s.waiting ? "Spudnik is picking…" : `Hey, ${s.me}`;
+        $("sub").textContent = s.waiting
+          ? "Reading the room for great picks…"
+          : "Hang tight. Waiting for the host to deal the picks.";
+        return;
+      }
+      const n = s.picks.findIndex((_, i) => !(i in gone));
+      if (n < 0) {
+        screen("wait");
+        $("head").textContent = "All voted";
+        $("sub").textContent = "Waiting for everyone else to finish swiping…";
+        return;
+      }
+      screen("deck");
+      $("ask").textContent = `${n + 1} of ${s.picks.length}`;
+      top_(n);
+    }
+    function top_(n) {
+      if ($("deck").n === n && $("deck").children.length) return;
+      $("deck").n = n;
+      $("deck").replaceChildren(
+        ...[n + 1, n]
+          .filter(i => s.picks[i])
+          .map(i => {
+            const c = s.picks[i],
+              d = el("article"),
+              t = el("div");
+            d.className = "card";
+            if (c.poster) {
+              const im = el("img");
+              im.src = `/art/${c.poster}.jpg`;
+              im.alt = "";
+              d.append(im);
+            }
+            t.append(el("h2", c.title), el("p", [c.about, c.why].filter(Boolean).join(". ")));
+            const y = el("em", "YES"),
+              o = el("em", "NOPE");
+            y.className = "yes";
+            o.className = "no";
+            d.append(y, o, t);
+            if (i !== n) d.style.transform = "scale(.94) translateY(14px)";
+            return d;
+          }),
+      );
+      const card = $("deck").lastChild;
+      let g = null;
+      const lean = x => {
+        card.style.transform = `translateX(${x}px) rotate(${x / 18}deg)`;
+        card.querySelector(".yes").style.opacity = Math.max(0, Math.min(1, x / 90));
+        card.querySelector(".no").style.opacity = Math.max(0, Math.min(1, -x / 90));
+      };
+      card.onpointerdown = e => {
+        g = { x: e.clientX, t: e.timeStamp };
+        card.setPointerCapture(e.pointerId);
+        card.style.transition = "none";
+      };
+      card.onpointermove = e => g && lean(e.clientX - g.x);
+      card.onpointerup = card.onpointercancel = e => {
+        if (!g) return;
+        const x = e.clientX - g.x,
+          v = x / Math.max(30, e.timeStamp - g.t);
+        g = null;
+        if (e.type === "pointerup" && (Math.abs(x) > 95 || (Math.abs(v) > 0.7 && Math.abs(x) > 30)))
+          return vote(x > 0);
+        card.style.transition = "transform 300ms cubic-bezier(.23,1,.32,1)";
+        lean(0);
+      };
+    }
+    function vote(yes) {
+      const n = $("deck").n,
+        card = $("deck").lastChild;
+      if (!card || n in gone) return;
+      gone[n] = yes;
+      navigator.vibrate?.(10);
+      post("/api/party", { n, yes }).catch(() => {});
+      card.querySelector(yes ? ".yes" : ".no").style.opacity = 1;
+      card.style.transition = "transform 280ms ease-in";
+      card.style.transform = `translateX(${yes ? 130 : -130}vw) rotate(${yes ? 30 : -30}deg)`;
+      setTimeout(draw, 240);
+    }
+    $("yes").onclick = () => vote(true);
+    $("no").onclick = () => vote(false);
+    addEventListener("keydown", e => {
+      if (!$("deck").hidden && /Arrow(Left|Right)/.test(e.key)) vote(e.key === "ArrowRight");
+    });
+    $("join").onsubmit = async e => {
+      e.preventDefault();
+      $("oops").textContent = "";
+      try {
+        const r = await post("/api/party/join", { code, name: $("name").value });
+        if (!r.ok) {
+          $("oops").textContent = (await r.json()).error.message;
+          return;
+        }
+        if ($("mood").value.trim()) await post("/api/party", { mood: $("mood").value });
+        inside = true;
+        look();
+      } catch {
+        $("oops").textContent = "Can't reach the host's Mac. Make sure you're on the same Wi-Fi.";
+      }
+    };
+    look();
+  </script>
+</html>

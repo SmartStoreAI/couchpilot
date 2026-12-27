@@ -1,0 +1,11 @@
+__pycache__/
+*.local.*
+.claude/
+*.zip
+*.zip.sig
+tools/
+bin/
+.DS_Store
+.ruff_cache/
+.mypy_cache/
+.venv/

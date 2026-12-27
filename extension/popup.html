@@ -1,0 +1,339 @@
+<!doctype html>
+<!-- Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. -->
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>CouchPilot TV</title>
+  <style>
+    /* The colours, cards and controls of the phone's page */
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --surface: #0f0f10;
+      --soft: #1b1b1d;
+      --press: #2b2b2e;
+      --hair: rgb(255 255 255/0.07);
+      --track: #2d2d30;
+      --text: #f4f3ef;
+      --text2: #98968f;
+      --on-ink: #0b0b0c;
+      --stop: #f4f3ef;
+      --spud: #ff7d1c;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    body {
+      width: 344px;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font:
+        15px/1.4 -apple-system,
+        "SF Pro Text",
+        "Inter",
+        system-ui,
+        sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition:
+        background-color 150ms ease-out,
+        scale 150ms ease-out;
+    }
+    button:active {
+      scale: 0.97;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+      scale: 1;
+    }
+    :focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    svg {
+      display: block;
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    svg.f {
+      fill: currentColor;
+      stroke: none;
+    }
+    svg text {
+      font:
+        700 8.5px -apple-system,
+        sans-serif;
+      fill: currentColor;
+      stroke: none;
+      text-anchor: middle;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 2px 12px;
+    }
+    header img {
+      width: 34px;
+      height: 34px;
+    }
+    header div {
+      flex: 1;
+      min-width: 0;
+      line-height: 1.25;
+    }
+    header b {
+      display: block;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .small {
+      font-size: 13px;
+      color: var(--text2);
+    }
+    .round {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .round:hover {
+      background: var(--soft);
+    }
+    .round:active {
+      background: var(--press);
+    }
+    header .round {
+      background: var(--soft);
+    }
+    header .round:hover {
+      background: var(--press);
+    }
+    .round.ink,
+    .round.ink:hover {
+      width: 44px;
+      height: 44px;
+      background: var(--text);
+      color: var(--on-ink);
+    }
+    .card {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 16px;
+    }
+    .card + .card {
+      margin-top: 10px;
+    }
+    .card[hidden] + .card {
+      margin-top: 0;
+    }
+    h1 {
+      font-size: 18px;
+      letter-spacing: -0.025em;
+      font-weight: 600;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    #about {
+      margin-top: 3px;
+    }
+    .go {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      height: 46px;
+      margin-top: 14px;
+      border-radius: 23px;
+      background: var(--text);
+      color: var(--on-ink);
+      font-weight: 600;
+    }
+    .go:hover {
+      background: #fff;
+    }
+    .go.busy {
+      opacity: 1;
+      background: var(--spud);
+      animation: busy 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes busy {
+      to {
+        background: #ffa35c;
+      }
+    }
+    #more {
+      margin-top: 12px;
+      border-top: 1px solid var(--hair);
+      padding-top: 10px;
+    }
+    .also {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: calc(100% + 16px);
+      margin: 0 -8px;
+      padding: 8px;
+      border-radius: 10px;
+      text-align: left;
+    }
+    .also:hover {
+      background: var(--soft);
+    }
+    .also svg {
+      width: 18px;
+      height: 18px;
+      color: var(--text2);
+    }
+    .also span {
+      flex: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    #say {
+      font-size: 14px;
+      color: var(--text2);
+      line-height: 1.4;
+    }
+    #say.bad {
+      color: var(--stop);
+    }
+    #say:not(:empty) {
+      margin-top: 8px;
+    }
+    #title2 {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .scrub {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .keys {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 0;
+    }
+    input[type="range"] {
+      appearance: none;
+      flex: 1;
+      min-width: 0;
+      height: 28px;
+      background: none;
+      cursor: pointer;
+      --p: 0%;
+    }
+    input::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(to right, var(--text) var(--p), var(--track) var(--p));
+    }
+    input::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      margin-top: -5.5px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow:
+        0 0 0 0.5px rgb(20 20 19/0.15),
+        0 1px 4px rgb(20 20 19/0.3);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+  <header>
+    <img src="icon128.png" alt="" />
+    <div>
+      <b id="tv">CouchPilot</b>
+      <span class="small" id="where">Connecting…</span>
+    </div>
+    <button class="round" id="open" aria-label="Open CouchPilot" title="Open CouchPilot">
+      <svg viewBox="0 0 24 24">
+        <path d="M13 5h6v6M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3" />
+      </svg>
+    </button>
+  </header>
+  <section class="card" id="here">
+    <h1 id="title"></h1>
+    <p class="small" id="about"></p>
+    <div id="found"></div>
+    <p id="say" role="status">Scanning page for video…</p>
+    <div id="more" hidden></div>
+  </section>
+  <section class="card" id="now" aria-label="Now Playing" hidden>
+    <p id="title2"></p>
+    <div class="scrub small">
+      <span id="pos"></span>
+      <input id="seek" type="range" min="0" max="1" value="0" aria-label="Playback Position" />
+      <span id="len"></span>
+    </div>
+    <div class="keys">
+      <button class="round" data-do="stop" aria-label="Stop">
+        <svg class="f" viewBox="0 0 24 24">
+          <rect x="6.500" y="6.500" width="11" height="11" rx="2.200" />
+        </svg>
+      </button>
+      <button class="round" data-do="seek -30" aria-label="Rewind 30 seconds">
+        <svg viewBox="0 0 28 28">
+          <path d="M9 5.500L5.500 8.500 9 11.500M6 8.500h9.500a7.500 7.500 0 1 1-7.300 9.200" />
+          <text x="14.800" y="19.300">30</text>
+        </svg>
+      </button>
+      <button class="round ink" id="toggle" aria-label="Pause">
+        <svg class="f" viewBox="0 0 24 24"><path d="" /></svg>
+      </button>
+      <button class="round" data-do="seek +30" aria-label="Forward 30 seconds">
+        <svg viewBox="0 0 28 28">
+          <path d="M19 5.500l3.500 3-3.500 3M22 8.500h-9.500a7.500 7.500 0 1 0 7.300 9.200" />
+          <text x="13.200" y="19.300">30</text>
+        </svg>
+      </button>
+      <button class="round" data-do="next" id="next" aria-label="Next Episode">
+        <svg class="f" viewBox="0 0 24 24">
+          <path
+            d="M6 6.200v11.600a.8.8 0 0 0 1.200.7l8.600-5.800a.8.8 0 0 0 0-1.400L7.200 5.500a.8.8 0 0 0-1.200.7zM17 5.500h2.200v13H17z"
+          />
+        </svg>
+      </button>
+    </div>
+  </section>
+  <script type="module" src="popup.js"></script>
+</html>

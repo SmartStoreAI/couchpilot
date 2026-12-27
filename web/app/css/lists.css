@@ -1,0 +1,181 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* lists */
+.field {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  background: var(--soft);
+  border: 0;
+  border-radius: 12px;
+  outline-offset: 0;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: 0;
+}
+.done_,
+.todo {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.done_ {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.done_ svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+.todo {
+  border: 2px solid var(--track);
+}
+.switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--soft);
+  margin-bottom: 12px;
+}
+.switch button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text2);
+}
+.switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+#letin img {
+  margin: 0 auto 8px;
+  display: block;
+}
+#tabs .dot {
+  position: absolute;
+  left: calc(50% + 12px);
+  top: 2px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  font-size: 15px;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ink);
+  flex: none;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.45 ui-monospace,
+    Menlo,
+    monospace;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 10px 0;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.list {
+  list-style: none;
+  padding: 0;
+  overflow: hidden;
+}
+.list > li + li {
+  border-top: var(--line);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  text-align: left;
+}
+button.item:active {
+  background: var(--bubble);
+  scale: 1;
+}
+.item > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.item.ways {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 0;
+  padding-top: 0;
+}
+.item b {
+  display: block;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.on b {
+  color: var(--ink);
+}
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  margin-top: 7px;
+  border: 0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--track);
+}
+progress::-webkit-progress-value {
+  background: var(--ink);
+}
+section.set {
+  margin-bottom: 28px;
+}
+section.set > h2 {
+  margin: 0 2px 4px;
+}
+section.set > p {
+  margin: 0 2px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+section.set .line {
+  margin-top: 12px;
+}
+#qr {
+  width: 200px;
+  border-radius: 12px;
+}
+#credit {
+  text-align: center;
+  padding: 4px 0 10px;
+}

@@ -1,0 +1,216 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* talk */
+#ask {
+  padding-bottom: calc(var(--bar) + var(--low) + 140px);
+  padding-top: 26px;
+  -webkit-mask: linear-gradient(transparent, #000 24px);
+  mask: linear-gradient(transparent, #000 24px);
+}
+.you {
+  position: relative;
+  margin: 0 0 10px auto;
+  max-width: 82%;
+  width: fit-content;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 500;
+  border-radius: 22px 22px 7px 22px;
+  padding: 10px 16px 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.you img {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  margin: 2px -6px 8px;
+  width: calc(100% + 12px);
+}
+.agent {
+  margin: 0 0 18px;
+  max-width: 94%;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+.say {
+  background: var(--bubble);
+  border-radius: 22px 22px 22px 7px;
+  padding: 11px 16px 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+.say p + p,
+.say ul {
+  margin-top: 8px;
+}
+.say ul {
+  padding-left: 18px;
+}
+.say a {
+  color: var(--ink);
+}
+.doing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 14px;
+  margin: 8px 4px;
+}
+.doing::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--spud);
+  animation: beat 1.1s ease-in-out infinite;
+  flex: none;
+}
+@keyframes beat {
+  50% {
+    opacity: 0.25;
+    scale: 0.7;
+  }
+}
+.problem {
+  color: var(--stop);
+  font-size: 14px;
+  margin: 8px 4px;
+}
+.asked {
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  margin: 6px 4px 12px;
+}
+.picks {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pick {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  text-align: left;
+  width: 100%;
+}
+.pick:active {
+  background: var(--bubble);
+}
+.pick img {
+  width: 62px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+  background: var(--soft);
+}
+.pick > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pick b {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.pick .why {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 2px 0 6px;
+}
+.pick .go {
+  margin-top: auto;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+#talk {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bar) + var(--low) + 8px);
+  padding: 10px 0 2px;
+  background: linear-gradient(transparent, var(--bg) 24px);
+}
+#chips {
+  padding-bottom: 8px;
+}
+#chips .pill {
+  background: #161618;
+  outline: 0;
+}
+textarea:focus-visible,
+#typed:focus-visible {
+  outline: 0;
+}
+form.write:has(textarea:focus-visible) {
+  outline: 2px solid var(--ink) !important;
+}
+#typed:focus-visible {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+form.write {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0 16px;
+  padding: 6px;
+  border-radius: 27px;
+  background: #19191b;
+  outline: 0;
+  box-shadow: var(--raised);
+}
+textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  height: 42px;
+  max-height: 120px;
+  padding: 9px 0 9px 14px;
+  background: none;
+  border: 0;
+  outline: 0;
+  line-height: 24px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+::placeholder {
+  color: var(--text2);
+  opacity: 1;
+}
+.write .circle {
+  width: 42px;
+  height: 42px;
+}
+/* before the first question */
+#hello {
+  min-height: calc(100dvh - 420px);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+}
+#hello img {
+  width: min(250px, 30dvh);
+  object-fit: contain;
+  margin-bottom: 14px;
+  filter: drop-shadow(0 0 44px rgb(255 190 130/0.12));
+}
+#hello h2 {
+  font-size: 31px;
+  font-weight: 700;
+  line-height: 1.08;
+}
+#hello p {
+  max-width: 27ch;
+  margin-top: 8px;
+  font-size: 16px;
+  text-wrap: balance;
+}

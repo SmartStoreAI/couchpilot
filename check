@@ -1,0 +1,19 @@
+#!/bin/sh
+# Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Every check, in one command. `./check quick` leaves out the tests, which take two minutes.
+# It needs uv and ffmpeg, and Node for the page's format. No test touches a real TV.
+set -eu
+cd "$(dirname "$0")"
+unset TV_NAME TV_PORT TV_DIRS TV_FAKE TV_STATE_DIR COUCH_APP
+step() { printf '\n== %s\n' "$1"; shift; "$@"; }
+
+step "Python: format" uv run --quiet ruff format --check
+step "Python: lint" uv run --quiet ruff check
+step "Python: types" uv run --quiet mypy
+if command -v npx >/dev/null; then
+  step "Page and extension: format" npx --yes prettier@3.4.2 --check "web/**/*.{html,css,js}" "extension/*.{html,js}"
+else echo "Node is not here, so the page's format was not checked."; fi
+step "Shell scripts" sh -c 'for f in $(git ls-files "*.sh"); do sh -n "$f" || exit 1; done; echo ok'
+step "The Mac app" sh -c 'uvx --quiet clang-format@19.1.7 --dry-run --Werror mac/app.m mac/browser.m && cc -fobjc-arc -fsyntax-only mac/app.m && echo ok'
+[ "${1:-}" = quick ] || step "Tests" uv run --quiet python -W ignore::ResourceWarning -m unittest discover -s tests -t .

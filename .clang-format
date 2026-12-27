@@ -1,0 +1,13 @@
+# Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 110
+ObjCBlockIndentWidth: 4
+ObjCSpaceAfterProperty: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Empty
+SortIncludes: Never
+ReflowComments: false

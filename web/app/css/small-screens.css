@@ -1,0 +1,46 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* small phones: the same things, closer together. Last, since it changes what the others say */
+@media (max-height: 700px) {
+  header {
+    height: 52px;
+  }
+  .key,
+  #level {
+    height: 50px;
+  }
+  #remote {
+    gap: 8px;
+  }
+  #pad {
+    min-height: 150px;
+  }
+  #okring {
+    width: 72px;
+    height: 72px;
+    margin: -36px 0 0 -36px;
+    font-size: 14px;
+  }
+  #lesson {
+    bottom: 8px;
+  }
+  #now {
+    padding: 8px 12px;
+    margin-bottom: 8px;
+  }
+  #hello {
+    min-height: 0;
+    padding-top: 6px;
+  }
+  #hello img {
+    width: 150px;
+  }
+}
+@media (max-height: 600px) {
+  #hello img {
+    display: none;
+  }
+  #hello {
+    padding-top: 22px;
+  }
+}

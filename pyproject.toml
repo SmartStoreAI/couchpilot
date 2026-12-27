@@ -1,0 +1,41 @@
+# Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# For working on CouchPilot. Running it needs none of this: tv.py names its own Python and libraries for uv.
+[project]
+name = "couchpilot"
+version = "1.0.0"
+description = "Videos from this Mac on the TV, a remote on the phone, and Spudnik, who works both."
+readme = "README.md"
+license = { file = "LICENSE.md" }
+requires-python = "==3.11.*"
+dependencies = ["pychromecast==14.1.1", "segno==1.6.6", "certifi", "androidtvremote2==0.3.3"]
+
+[dependency-groups]
+dev = ["ruff==0.14.10", "mypy==1.19.1", "types-protobuf"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "PIE", "SIM", "RUF", "PLE", "RET505", "RET506"]
+ignore = [
+  "SIM105", "SIM108", "SIM115",  # `try` with a reason beside it says more than `suppress`; so do two plain branches
+  "E731",   # a short lambda with a name reads better than three lines
+  "RUF001", "RUF002", "RUF003",  # people write in more than ASCII
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "B", "SIM", "C4", "RUF012"]  # made-up playlists and answers, as one line each
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 120  # for words; code is wrapped at 100
+
+[tool.mypy]
+files = ["couchpilot"]
+python_version = "3.11"
+check_untyped_defs = true
+ignore_missing_imports = true
+explicit_package_bases = true

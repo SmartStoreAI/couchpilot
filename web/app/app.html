@@ -1,0 +1,741 @@
+<!doctype html>
+<!-- Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. -->
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#000000" />
+  <title>CouchPilot</title>
+  <link rel="icon" href="/icon.png" />
+  <link rel="apple-touch-icon" href="/icon.png" />
+  <link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/header.css" />
+  <link rel="stylesheet" href="css/now-playing.css" />
+  <link rel="stylesheet" href="css/remote.css" />
+  <link rel="stylesheet" href="css/apps.css" />
+  <link rel="stylesheet" href="css/chat.css" />
+  <link rel="stylesheet" href="css/search.css" />
+  <link rel="stylesheet" href="css/lists.css" />
+  <link rel="stylesheet" href="css/settings.css" />
+  <link rel="stylesheet" href="css/dock.css" />
+  <link rel="stylesheet" href="css/install.css" />
+  <link rel="stylesheet" href="css/missions.css" />
+  <link rel="stylesheet" href="css/small-screens.css" />
+  <div id="app">
+    <header>
+      <img src="/icon.png" alt="" />
+      <div>
+        <b id="name">TV</b>
+        <p id="where" class="t13 t2">Connecting</p>
+      </div>
+      <button class="circle" id="frommac" aria-label="Send from Mac">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M4.500 15.500v-8a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8M2 18.500h20M12 14.500V9.300M9.500 11.500L12 9l2.500 2.500"
+          />
+        </svg>
+      </button>
+      <button class="circle" id="go" aria-label="Missions">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M5 14.500c-1.500 1.300-2 5-2 5s3.700-.500 5-2c.700-.850.700-2.100-.100-2.900a2.100 2.100 0 0 0-2.900-.100zM12.500 15.500l-4-4a21 21 0 0 1 2-4A12 12 0 0 1 21 2.500c0 2.600-.750 7.200-6 10.700a21 21 0 0 1-2.500 2.300zM8.500 11.500H4s.500-2.800 2-3.800c1.700-1.100 5 0 5 0M12.500 15.500V20s2.800-.500 3.800-2c1.100-1.700 0-5 0-5M15.500 8.500h.010"
+          />
+        </svg>
+      </button>
+      <button class="circle" id="power" aria-label="TV Power">
+        <svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0" /></svg>
+      </button>
+    </header>
+
+    <section id="asks" class="card" role="alertdialog" aria-labelledby="askswhat" hidden>
+      <b id="askswhat"></b>
+      <div class="line">
+        <button class="pill ink" id="asksyes">Allow</button>
+        <button class="pill" id="asksno">Don't Allow</button>
+      </div>
+    </section>
+    <section
+      id="deaf"
+      class="card"
+      role="status"
+      style="flex: none; margin: 0 16px 12px; padding: 16px"
+      hidden
+    >
+      <b>Your TV can't wake from your phone yet</b>
+      <!-- prettier-ignore -->
+      <p class="t2" style="margin: 6px 0 12px">
+        Turn it on once with its own remote. Then on your TV, go to Settings → System → Power &amp;
+        Energy → Energy Modes and choose <b>Optimized</b>. After that, your phone can turn it on.
+      </p>
+      <button class="pill ink" id="deafok">Got It</button>
+    </section>
+    <section id="deck" class="card" aria-label="Slideshow on TV" hidden>
+      <div class="row">
+        <h1
+          id="decktitle"
+          style="
+            font-size: 16px;
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          "
+        ></h1>
+        <span id="deckat" class="t13 t2"></span>
+        <button class="tool" id="deckstop" aria-label="Stop">
+          <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </button>
+      </div>
+      <div class="turn">
+        <button id="deckback" aria-label="Previous">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button id="deckauto" aria-label="Auto-Advance" aria-pressed="false">
+          <svg class="f" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" /></svg>
+        </button>
+        <button id="decknext" aria-label="Next">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
+    </section>
+    <section id="broke" class="card" aria-live="polite" hidden>
+      <div>
+        <b id="broketitle"></b>
+        <p class="t13 t2" id="brokeat"></p>
+      </div>
+      <button class="pill ink" id="carry">Resume</button>
+      <button class="tool" id="unbroke" aria-label="Dismiss">
+        <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg>
+      </button>
+    </section>
+    <section id="now" class="card" aria-label="Now Playing" hidden>
+      <img id="scene" alt="" />
+      <div class="row">
+        <h1 id="title"></h1>
+        <button class="tool" id="eye" aria-label="Ask Spudnik about this scene">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11.200v5M12 7.700h.01" />
+          </svg>
+        </button>
+        <button class="tool" id="subs" aria-label="Hide Subtitles">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="M10.500 10.500a2 2 0 1 0 0 3M17 10.500a2 2 0 1 0 0 3" />
+          </svg>
+        </button>
+        <button class="tool ink" id="small" aria-label="Pause">
+          <svg class="f" viewBox="0 0 24 24"><path class="shape" d="" /></svg>
+        </button>
+      </div>
+      <div class="scrub">
+        <span id="pos"></span>
+        <input id="seek" type="range" min="0" max="1" value="0" aria-label="Playback Position" />
+        <span id="len"></span>
+      </div>
+      <div id="deckrow">
+        <button class="tool" data-do="stop" aria-label="Stop">
+          <svg class="f" viewBox="0 0 24 24">
+            <rect x="6.500" y="6.500" width="11" height="11" rx="2.200" />
+          </svg>
+        </button>
+        <button class="tool" data-do="seek -30" aria-label="Rewind 30 seconds">
+          <svg viewBox="0 0 28 28">
+            <path d="M9 5.500L5.500 8.500 9 11.500M6 8.500h9.500a7.500 7.500 0 1 1-7.300 9.200" />
+            <text x="14.800" y="19.300">30</text>
+          </svg>
+        </button>
+        <button class="tool ink" id="toggle" aria-label="Pause">
+          <svg class="f" viewBox="0 0 24 24"><path class="shape" d="" /></svg>
+        </button>
+        <button class="tool" data-do="seek +30" aria-label="Forward 30 seconds">
+          <svg viewBox="0 0 28 28">
+            <path d="M19 5.500l3.500 3-3.500 3M22 8.500h-9.500a7.500 7.500 0 1 0 7.300 9.200" />
+            <text x="13.200" y="19.300">30</text>
+          </svg>
+        </button>
+        <button class="tool" data-do="next" id="next" aria-label="Next Episode">
+          <svg class="f" viewBox="0 0 24 24">
+            <path
+              d="M5.500 6.200v11.600a.8.8 0 0 0 1.250.660L15 12.660a.8.8 0 0 0 0-1.320L6.750 5.540a.8.8 0 0 0-1.250.660zM16.800 5.500h1.900a.8.8 0 0 1 .8.800v11.400a.8.8 0 0 1-.8.800h-1.900z"
+            />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <main id="remote" class="pane" aria-label="Remote">
+      <section id="tvs" class="card" hidden style="padding: 18px">
+        <h2>Select Your TV</h2>
+        <p class="t2" id="tvnote" style="margin: 4px 0 12px">Searching your Wi-Fi…</p>
+        <ul class="list card" id="tvlist"></ul>
+      </section>
+      <section id="link" class="card" hidden>
+        <h2>Pair Remote</h2>
+        <p class="t2" id="linktext">
+          Enter the 6-character code shown on your TV. You only need to do this once.
+        </p>
+        <div class="line" id="linkgo">
+          <button class="pill ink" id="linkstart">Show Code on TV</button>
+        </div>
+        <form class="line" id="linkform" hidden>
+          <input
+            class="field"
+            id="linkcode"
+            maxlength="6"
+            autocapitalize="characters"
+            autocomplete="off"
+            autocorrect="off"
+            placeholder="Enter TV code"
+            aria-label="Code on the TV"
+          />
+          <button class="pill ink">Pair</button>
+        </form>
+      </section>
+      <div
+        id="pad"
+        class="card"
+        tabindex="0"
+        role="application"
+        aria-label="Touchpad. Swipe to navigate, tap to select. With a keyboard, use the arrow keys, Return, and Escape."
+      >
+        <svg class="way up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg
+        ><svg class="way down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg
+        ><svg class="way left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg
+        ><svg class="way right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+        <div id="okring">OK</div>
+        <div id="ghost"></div>
+        <div id="lesson" hidden></div>
+        <div id="puck">
+          <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="40" /></svg>
+          <b></b>
+        </div>
+        <label aria-hidden="true"><input type="checkbox" switch tabindex="-1" /></label>
+        <button id="how" aria-label="Touchpad gestures">?</button>
+        <div id="guide" hidden>
+          <ul></ul>
+          <button class="pill ink" id="guideok">Got It</button>
+        </div>
+      </div>
+      <div class="keys">
+        <button class="key" data-key="back" aria-label="Back">
+          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+        </button>
+        <button class="key" data-key="home" aria-label="Home">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" />
+          </svg>
+        </button>
+        <button class="key" data-key="play_pause" aria-label="Play / Pause">
+          <svg class="f" viewBox="0 0 24 24">
+            <path d="M4 5.5v13l9-6.5zM15 5.5h2.4v13H15zM19.2 5.5h2.4v13h-2.4z" />
+          </svg>
+        </button>
+        <button class="key" id="launcher" aria-label="Apps" aria-haspopup="dialog">
+          <svg class="f" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="7" height="7" rx="2.200" />
+            <rect x="13" y="4" width="7" height="7" rx="2.200" />
+            <rect x="4" y="13" width="7" height="7" rx="2.200" />
+            <rect x="13" y="13" width="7" height="7" rx="2.200" />
+          </svg>
+        </button>
+        <button class="key" id="type" aria-label="Keyboard">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="6" width="18" height="12" rx="2.5" />
+            <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+          </svg>
+        </button>
+      </div>
+      <form class="line" id="typer" hidden>
+        <input
+          class="field"
+          id="typed"
+          placeholder="Type on TV…"
+          aria-label="Text to type on TV"
+          autocapitalize="off"
+        />
+        <button class="pill ink">Send</button>
+      </form>
+      <div class="vol">
+        <button class="key" id="mute" aria-label="Mute" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" />
+            <path id="muteshape" d="" />
+          </svg>
+        </button>
+        <div id="level" class="card">
+          <button id="quieter" aria-label="Volume Down">
+            <svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg>
+          </button>
+          <div
+            id="rail"
+            tabindex="0"
+            role="slider"
+            aria-label="Volume"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <!-- A space between these two would show. -->
+            <!-- prettier-ignore -->
+            <b><small id="volword">Volume</small><span id="volume"></span></b>
+            <i></i>
+            <u></u>
+          </div>
+          <button id="louder" aria-label="Volume Up">
+            <svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" /></svg>
+          </button>
+        </div>
+      </div>
+    </main>
+    <dialog id="apps" aria-label="Apps">
+      <div id="kept"></div>
+      <div id="shelf"></div>
+    </dialog>
+
+    <main id="ask" class="pane" aria-label="Ask" hidden>
+      <div id="log" aria-live="polite"></div>
+    </main>
+    <main id="search" class="pane" aria-label="Search" hidden>
+      <div id="results" hidden>
+        <ul class="list card" id="ways"></ul>
+        <h2 id="mineh" hidden>Your Libraries</h2>
+        <div id="mine" class="posters"></div>
+        <h2 id="titlesh" hidden>Movies &amp; Shows</h2>
+        <div id="titles" class="posters"></div>
+      </div>
+      <div id="rows"></div>
+      <h2 id="filesh">On This Mac</h2>
+      <ul class="list card" id="files"></ul>
+    </main>
+    <main id="setup" class="pane" aria-label="Settings" hidden>
+      <section class="set" id="getready" hidden>
+        <h2>Finish Setup</h2>
+        <p class="t2" id="readynote">Checking…</p>
+        <ul class="list card" id="readylist"></ul>
+      </section>
+      <div id="menu"></div>
+      <button id="up" hidden>
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+        Settings
+      </button>
+      <section class="set sub" id="sites" hidden>
+        <h2>Websites</h2>
+        <p class="t2">
+          Spudnik can only open sites you add here. If a site needs an account, sign in once on your
+          Mac.
+        </p>
+        <ul class="list card" id="places"></ul>
+        <form class="line" id="add">
+          <input
+            class="field"
+            id="addr"
+            inputmode="url"
+            autocapitalize="off"
+            autocorrect="off"
+            placeholder="example.com"
+            aria-label="Website URL"
+          />
+          <button class="pill ink">Add</button>
+        </form>
+        <p class="problem" id="ext"></p>
+      </section>
+      <section class="set sub" id="memory" hidden>
+        <h2>Memory</h2>
+        <p class="t2">Preferences Spudnik remembers for you.</p>
+        <ul class="list card" id="taste"></ul>
+      </section>
+      <section class="set sub" id="who" hidden>
+        <h2>Paired Devices</h2>
+        <p class="t2">
+          Only listed devices can control your TV. Each QR code pairs one device and expires in 10
+          minutes. Other devices are notified when a new one joins.
+        </p>
+        <div class="line" style="margin: 0 0 16px">
+          <button class="pill ink" id="code">Add Device</button>
+          <button class="pill" id="everyone">Sign Out Other Devices</button>
+        </div>
+        <div
+          id="letin"
+          class="card"
+          hidden
+          style="margin-bottom: 16px; padding: 16px; text-align: center"
+        >
+          <div class="switch" id="where2" hidden>
+            <button aria-pressed="true">Same Wi-Fi</button>
+            <button aria-pressed="false">Anywhere</button>
+          </div>
+          <img id="qr" alt="Device pairing QR code" />
+          <p class="t2" id="qrnote"></p>
+        </div>
+        <ul class="list card" id="devices"></ul>
+      </section>
+      <section class="set sub" id="brain" hidden>
+        <h2>AI Model</h2>
+        <p class="t2">
+          Power Spudnik with an AI account you already have. He can control your TV and search the
+          web, never your files or Terminal.
+        </p>
+        <ul class="list card" id="minds"></ul>
+        <div class="line"><button class="pill" id="keyadd">Use Anthropic API Key</button></div>
+        <form id="keyform" class="card" hidden style="margin-top: 12px; padding: 16px">
+          <input
+            class="field"
+            id="keyin"
+            type="password"
+            placeholder="sk-ant-..."
+            aria-label="Anthropic API key"
+            autocomplete="off"
+          />
+          <p class="t2" style="margin: 10px 0">
+            Billed per use instead of your Claude plan. Stored only on your Mac.
+          </p>
+          <div class="line"><button class="pill ink" type="submit">Save</button></div>
+        </form>
+      </section>
+      <section class="set sub" id="library" hidden>
+        <h2>Media Libraries</h2>
+        <p class="t2">
+          Connect your Jellyfin or Plex server to browse and resume movies and shows in Search.
+        </p>
+        <ul class="list card" id="libs"></ul>
+        <div class="line">
+          <button class="pill ink" id="addjelly">Add Jellyfin</button>
+          <button class="pill" id="addplex">Add Plex</button>
+        </div>
+        <form id="jelly" class="card" hidden style="margin-top: 12px; padding: 16px">
+          <div class="line" id="near" style="flex-wrap: wrap; margin-bottom: 10px"></div>
+          <input
+            class="field"
+            id="jellyat"
+            placeholder="Server URL (e.g. 10.0.0.20:8096)"
+            aria-label="Server URL"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+          />
+          <div id="jellypass" hidden>
+            <input
+              class="field"
+              id="jellyname"
+              placeholder="Username"
+              aria-label="Username"
+              autocapitalize="off"
+              autocomplete="username"
+              style="margin-top: 8px"
+            />
+            <input
+              class="field"
+              id="jellyword"
+              type="password"
+              placeholder="Password"
+              aria-label="Password"
+              autocomplete="current-password"
+              style="margin-top: 8px"
+            />
+          </div>
+          <p class="t2" id="jellysay" role="status" style="margin: 10px 0"></p>
+          <div class="line">
+            <button class="pill ink" type="submit">Pair</button>
+            <button class="pill" type="button" id="usepass">Sign In with Password</button>
+          </div>
+        </form>
+      </section>
+      <section class="set sub" id="services" hidden>
+        <h2>Streaming Services</h2>
+        <p class="t2">Select the services you subscribe to so recommendations stay relevant.</p>
+        <ul class="list card" id="paid"></ul>
+      </section>
+      <section class="set sub" id="helpers" hidden>
+        <h2>External Agents</h2>
+        <p class="t2">
+          Connect Claude Code, Cursor, or any MCP agent with its own key. Agents can search and
+          control playback, and will ask before interrupting you.
+        </p>
+        <ul class="list card" id="agents"></ul>
+        <div class="line"><button class="pill ink" id="agentadd">Add Agent</button></div>
+        <form id="agentform" class="card" hidden style="margin-top: 12px; padding: 16px">
+          <input
+            class="field"
+            id="agentname"
+            maxlength="40"
+            placeholder="Agent name (e.g. Claude Code)"
+            aria-label="Agent name"
+            autocomplete="off"
+          />
+          <label class="check">
+            <input type="checkbox" id="agentsee" />
+            <span>Allow screen view, audio listening, and remote buttons</span>
+          </label>
+          <div class="line"><button class="pill ink" type="submit">Create Key</button></div>
+          <div class="line" id="agenthere" style="flex-wrap: wrap; margin-top: 10px"></div>
+        </form>
+        <div id="agentkey" class="card" hidden style="margin-top: 12px; padding: 16px">
+          <p class="t2">
+            Paste this in Terminal for Claude Code, or copy the URL and header for another agent.
+            This key is only shown once.
+          </p>
+          <pre id="agentline"></pre>
+          <div class="line"><button class="pill ink" id="agentcopy">Copy</button></div>
+          <p class="t2" id="agentelse"></p>
+        </div>
+      </section>
+      <section class="set sub" id="away" hidden>
+        <h2>Away From Home</h2>
+        <p class="t2" id="awaynote">Checking…</p>
+        <div class="line" id="awayline"></div>
+      </section>
+      <section class="set sub" id="privacy" hidden>
+        <h2>Privacy</h2>
+        <p class="t2">
+          We don't collect your data. No account, no ads, no tracking, and nothing is sent to us.
+        </p>
+        <ul class="list card facts">
+          <li>
+            <b>On your Mac</b>
+            <span class="t2">
+              Your watch history, chats, preferences and paired devices stay here. Speech is turned
+              into text here too.
+            </span>
+          </li>
+          <li>
+            <b>With the AI you choose</b>
+            <span class="t2">
+              What you ask Spudnik, and the TV pictures and captions he works with, go to Claude,
+              Codex or Antigravity under your own account.
+            </span>
+          </li>
+          <li>
+            <b>With title services</b>
+            <span class="t2">
+              What you search for goes to AniList, TVmaze, Wikipedia and the Internet Archive to
+              find titles and artwork.
+            </span>
+          </li>
+        </ul>
+        <p class="t2" style="margin-top: 14px">
+          The full policy is in PRIVACY.md, in the CouchPilot folder on your Mac.
+        </p>
+      </section>
+      <footer id="credit" class="t13 t2">
+        CouchPilot by Kanata Juichiro | SmartFront AI
+        <br />
+        Free for you and your loved ones. Not for sale.
+        <br />
+        <span id="origin">
+          Paid for this? You were cheated. It's free at couchpilot.smartfront.ai
+        </span>
+      </footer>
+    </main>
+
+    <div id="talk" hidden>
+      <div class="strip" id="chips" style="margin: 0"></div>
+      <form class="write" id="form">
+        <textarea
+          id="text"
+          rows="1"
+          placeholder="Ask Spudnik or say what to watch…"
+          aria-label="Message Spudnik"
+          enterkeyhint="send"
+        ></textarea>
+        <button class="circle ink" id="send" aria-label="Send">
+          <svg viewBox="0 0 24 24"><path id="arrow" d="" /></svg>
+        </button>
+      </form>
+    </div>
+    <div id="missions" class="sheet" hidden>
+      <header>
+        <h1>Missions</h1>
+        <button class="circle" id="land" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <div id="covers" tabindex="0" role="group" aria-label="Missions"></div>
+      <div id="dots" aria-hidden="true"></div>
+      <div id="panel"></div>
+    </div>
+    <div id="install" class="sheet" hidden role="dialog" aria-labelledby="insth">
+      <header>
+        <h1></h1>
+        <button class="circle" id="instno" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <div id="instbody">
+        <div id="demo" aria-hidden="true">
+          <div class="scr">
+            <div class="pg">
+              <img src="/icon.png" alt="" />
+              <i></i>
+              <i></i>
+              <i></i>
+            </div>
+            <div class="bar">
+              <span></span>
+              <b></b>
+            </div>
+            <div class="pop">
+              <i></i>
+              <i class="hit"></i>
+              <i></i>
+            </div>
+            <div class="shr">
+              <u></u>
+              <i></i>
+              <i class="hit"></i>
+              <i></i>
+            </div>
+            <div class="cnf">
+              <img src="/icon.png" alt="" />
+              <i></i>
+              <em></em>
+            </div>
+            <div class="hom">
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <img src="/icon.png" alt="" />
+              <i></i>
+              <i></i>
+            </div>
+            <div class="tch"></div>
+          </div>
+        </div>
+        <h2 id="insth">Add CouchPilot to your Home Screen</h2>
+        <p class="t2" id="instwhy">Open it like any app, full screen.</p>
+        <ol id="inststeps"></ol>
+        <button class="pill ink" id="instgo" hidden>Install</button>
+        <p class="t13 t2" id="instnote"></p>
+      </div>
+    </div>
+    <div id="captions" class="sheet" hidden>
+      <header>
+        <div>
+          <b>Live Captions</b>
+          <p class="t13" id="capnote" style="color: #8d8b83"></p>
+        </div>
+        <button class="circle" id="capoff" aria-label="Turn off captions">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <div id="caplines" aria-live="off"></div>
+    </div>
+    <div id="quip" hidden>
+      <img src="/icon.png" alt="Spudnik" />
+      <span></span>
+    </div>
+    <div id="say" role="status" hidden><span></span></div>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <linearGradient id="silk"><stop style="stop-color: var(--ink)" /></linearGradient>
+    </svg>
+    <nav id="dock">
+      <div id="tabs">
+        <div id="slide"></div>
+        <button data-tab="remote">
+          <svg viewBox="0 0 24 24">
+            <rect
+              class="body"
+              x="7"
+              y="2.500"
+              width="10"
+              height="19"
+              rx="4"
+              style="--c: url(#silk)"
+            />
+            <circle class="in" cx="12" cy="8" r="1.700" />
+            <path class="in" d="M12 14.500v2" />
+          </svg>
+          Remote
+        </button>
+        <button data-tab="ask">
+          <svg viewBox="0 0 24 24">
+            <path
+              class="body"
+              d="M12 3.500c5.200 0 9 3.400 9 7.900s-3.800 7.900-9 7.900c-1 0-2-.1-2.900-.4L4.600 21l.9-3.900C3.900 15.700 3 13.700 3 11.400c0-4.500 3.800-7.900 9-7.900z"
+              style="--c: url(#silk)"
+            />
+            <path class="in" d="M8.500 10h7" />
+            <path class="in" d="M8.500 13.200h4.500" />
+          </svg>
+          Ask
+        </button>
+        <button data-tab="setup">
+          <svg viewBox="0 0 24 24">
+            <rect
+              class="body"
+              x="2.500"
+              y="4"
+              width="19"
+              height="7"
+              rx="3.500"
+              style="--c: url(#silk)"
+            />
+            <rect
+              class="body"
+              x="2.500"
+              y="13.500"
+              width="19"
+              height="7"
+              rx="3.500"
+              style="--c: url(#silk)"
+            />
+            <circle class="in" cx="17.800" cy="7.500" r="1.300" />
+            <circle class="in" cx="6.200" cy="17" r="1.300" />
+          </svg>
+          Settings
+        </button>
+        <button id="back"></button>
+      </div>
+      <div id="hunt">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="grip" d="M15.800 15.800l4.700 4.700" />
+          <circle class="rim" cx="10.800" cy="10.800" r="6.800" />
+        </svg>
+        <input
+          id="find"
+          type="search"
+          placeholder="Movies, shows, YouTube…"
+          aria-label="Search"
+          enterkeyhint="search"
+          autocomplete="off"
+          autocorrect="off"
+        />
+        <button id="lens" data-tab="search" aria-label="Search"></button>
+        <button id="wipe" aria-label="Clear">
+          <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </button>
+      </div>
+    </nav>
+  </div>
+  <script src="js/core.js"></script>
+  <script src="js/now-playing.js"></script>
+  <script src="js/choose-tv.js"></script>
+  <script src="js/keys.js"></script>
+  <script src="js/touchpad.js"></script>
+  <script src="js/volume.js"></script>
+  <script src="js/power-and-typing.js"></script>
+  <script src="js/apps.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/mission-panels.js"></script>
+  <script src="js/captions.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/settings-sites.js"></script>
+  <script src="js/settings-ai.js"></script>
+  <script src="js/settings-libraries.js"></script>
+  <script src="js/settings-services.js"></script>
+  <script src="js/settings-agents.js"></script>
+  <script src="js/settings-devices.js"></script>
+  <script src="js/settings-finish.js"></script>
+  <script src="js/start.js"></script>
+</html>

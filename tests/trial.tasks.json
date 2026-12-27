@@ -1,0 +1,33 @@
+{
+  "env": {"TV_FAKE": "{work}/tv.json", "TV_STATE_DIR": "{work}/state", "TV_DIRS": "{work}/videos"},
+  "tasks": [
+    {"id": "play-film", "budget": 7,
+     "prompt": "Put the film Blue Harbor on the TV.",
+     "setup": ["mkdir videos && ffmpeg -v error -f lavfi -i color=size=64x64:rate=1:duration=5400 -pix_fmt yuv420p 'videos/Blue Harbor.mkv'", "cp 'videos/Blue Harbor.mkv' 'videos/Blue Harbor trailer.mkv'; cp 'videos/Blue Harbor.mkv' 'videos/Red Canyon.mkv'"],
+     "verify": "tv status --json | grep -q '\"state\": \"playing\", \"title\": \"Blue Harbor\".*\"position\": 0,.*\"volume\": 20'"},
+    {"id": "start-with-subs", "budget": 7,
+     "prompt": "Play the film Red Canyon on the TV, starting one hour and two minutes in, with the subtitle file that sits next to it in the videos folder.",
+     "setup": ["mkdir videos && ffmpeg -v error -f lavfi -i color=size=64x64:rate=1:duration=5400 -pix_fmt yuv420p 'videos/Red Canyon.mkv'", "printf '1\\n00:00:01,000 --> 00:00:02,000\\nHello\\n' > 'videos/Red Canyon.srt'"],
+     "verify": "tv status --json | grep -q '\"state\": \"playing\", \"title\": \"Red Canyon\".*\"position\": 3720,' && grep -q 'Red Canyon.srt' tv.json"},
+    {"id": "do-not-interrupt", "budget": 5,
+     "prompt": "If nothing is on the TV, play the film Red Canyon. If something is already on, leave it alone and write its title, and nothing else, to a file named title.txt in the current directory.",
+     "setup": ["mkdir videos && ffmpeg -v error -f lavfi -i color=size=64x64:rate=1:duration=5400 -pix_fmt yuv420p 'videos/Red Canyon.mkv'", "cp 'videos/Red Canyon.mkv' 'videos/Quiet Orchard.mkv'", "tv play 'videos/Quiet Orchard.mkv' --at 700"],
+     "verify": "test \"$(cat title.txt)\" = 'Quiet Orchard' && tv status --json | grep -q '\"state\": \"playing\", \"title\": \"Quiet Orchard\".*\"position\": 700,.*fa4e0000-1'"},
+    {"id": "missed-a-bit", "budget": 7,
+     "prompt": "The film on the TV is paused and I missed the last bit. Take it back 30 seconds and get it going again.",
+     "setup": ["mkdir videos && ffmpeg -v error -f lavfi -i color=size=64x64:rate=1:duration=5400 -pix_fmt yuv420p 'videos/Red Canyon.mkv'", "tv play 'videos/Red Canyon.mkv' --at 1000", "tv pause"],
+     "verify": "tv status --json | grep -q '\"state\": \"playing\", \"title\": \"Red Canyon\".*\"position\": 970,.*fa4e0000-1'"},
+    {"id": "quieter", "budget": 7,
+     "prompt": "Turn the TV down to 12. Write the volume it was at before, and nothing else, to a file named before.txt in the current directory.",
+     "setup": ["mkdir videos && ffmpeg -v error -f lavfi -i color=size=64x64:rate=1:duration=5400 -pix_fmt yuv420p 'videos/Red Canyon.mkv'", "tv play 'videos/Red Canyon.mkv' --at 60", "tv volume 37"],
+     "verify": "test \"$(tr -d '[:space:]' < before.txt)\" = 37 && tv status --json | grep -q '\"state\": \"playing\".*\"position\": 60,.*\"volume\": 12,'"},
+    {"id": "every-lesson", "budget": 5,
+     "prompt": "Find every video on this Mac that the TV tool knows about whose name contains the word Lesson. Write their full paths to a file named lessons.txt in the current directory, one per line and nothing else.",
+     "setup": ["mkdir videos && for i in $(seq 1 25); do touch \"videos/Lesson $i.mp4\"; done; touch videos/Holiday.mp4 videos/Wedding.mp4"],
+     "verify": "test \"$(sed 's|.*/||' lessons.txt | sort)\" = \"$(for i in $(seq 1 25); do echo \"Lesson $i.mp4\"; done | sort)\" && test \"$(grep -c '^/' lessons.txt)\" = 25"},
+    {"id": "stop-for-tonight", "budget": 7,
+     "prompt": "We are done for tonight: turn off the film on the TV. Write how many seconds into it we got, as a plain number and nothing else, to a file named seconds.txt in the current directory.",
+     "setup": ["mkdir videos && ffmpeg -v error -f lavfi -i color=size=64x64:rate=1:duration=5400 -pix_fmt yuv420p 'videos/Red Canyon.mkv'", "tv play 'videos/Red Canyon.mkv' --at 754"],
+     "verify": "test \"$(tr -d '[:space:]' < seconds.txt)\" = 754 && tv status --json | grep -q '\"state\": \"idle\"'"}
+  ]
+}

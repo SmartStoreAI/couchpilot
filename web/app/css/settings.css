@@ -1,0 +1,154 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* Setup: a short menu in groups, each row saying how it stands; what there is to change is one page further in */
+#menu h1 {
+  font-size: 34px;
+  font-weight: 700;
+  margin: 6px 2px 20px;
+}
+#menu h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text2);
+  margin: 0 16px 8px;
+  letter-spacing: -0.005em;
+}
+#menu .list {
+  margin-bottom: 26px;
+}
+#menu .item {
+  min-height: 56px;
+  padding: 8px 12px 8px 14px;
+}
+#menu .item > span {
+  font-size: 16px;
+  font-weight: 500;
+}
+#menu li + li {
+  border: 0;
+  position: relative;
+}
+#menu li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 58px;
+  right: 0;
+  border-top: var(--line);
+}
+#menu i {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  background: #1d1d20;
+}
+#menu i svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+}
+#menu em {
+  font-style: normal;
+  font-size: 15px;
+  color: var(--text2);
+  max-width: 46%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#menu em.off {
+  color: var(--text);
+}
+#menu .go {
+  width: 16px;
+  height: 16px;
+  color: var(--text2);
+  opacity: 0.6;
+  margin-left: -4px;
+  stroke-width: 2.4;
+}
+#menu .act {
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 500;
+}
+#menu .act.bad {
+  color: var(--stop);
+}
+#menu li:has(.act) + li::before {
+  left: 0;
+}
+.facts li {
+  padding: 14px;
+}
+.facts b {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.facts span {
+  font-size: 15px;
+  line-height: 1.45;
+}
+#up {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  margin: -8px 0 6px -8px;
+  padding: 0 12px 0 0;
+  font-weight: 500;
+}
+.sub > h2 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+section.sub > h2 {
+  margin-bottom: 8px;
+}
+section.sub > p {
+  font-size: 16px;
+  margin-bottom: 18px;
+}
+.sub {
+  transition:
+    opacity 200ms ease-out,
+    translate 200ms var(--out);
+}
+
+@starting-style {
+  .sub {
+    opacity: 0;
+    translate: 14px 0;
+  }
+}
+#paid svg {
+  color: var(--ink);
+  stroke-width: 2.6;
+  visibility: hidden;
+}
+#paid [aria-pressed="true"] svg {
+  visibility: visible;
+}
+/* the AI that is in use */
+.is {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text);
+  padding-right: 4px;
+}
+.is svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.6;
+}

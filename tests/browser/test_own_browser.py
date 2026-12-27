@@ -1,0 +1,220 @@
+# Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+"""Our own browser, the real one, against a small site on this Mac that wants a sign-in."""
+
+import os
+import pwd
+import shutil
+import subprocess
+import sys
+import time
+import unittest
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from unittest import mock
+
+from couchpilot import settings
+from couchpilot.browser import hands, sites
+from couchpilot.refusals import Refusal
+from tests.support import BASE, Phone
+
+LOGIN = '<title>Sign in</title><form><input type="email"><input type="password"></form>'
+TEASER = "<title>Members only</title><p>This one is for members.</p>"
+PLAYER = """<title>Episode 1</title><p>Some words.</p><a href="/watch-2">Episode 2</a>
+<iframe src="/frame" width="640" height="360"></iframe>"""
+# Starts nothing until its button is pressed, and hides the kind of its stream from the address.
+FRAME = """<button class="big-play" style="width:200px;height:200px"
+onclick="fetch('/stream?token=1')">Play</button>"""
+
+
+class Site(BaseHTTPRequestHandler):
+    seen: list[tuple[str, dict]] = []
+
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        self.seen.append((self.path, dict(self.headers)))
+        inside = "session=abc" in (self.headers.get("Cookie") or "")
+        kind, extra, body = "text/html", [], PLAYER if inside else LOGIN
+        if (
+            self.path == "/enter"
+        ):  # what a sign-in form would lead to; the cookie ends with the browser
+            extra, body = (
+                [("Set-Cookie", "session=abc; Path=/; HttpOnly")],
+                "<title>Welcome</title>",
+            )
+        elif self.path == "/away":
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/")
+            self.end_headers()
+            return
+        elif self.path == "/teaser" and not inside:
+            body = TEASER
+        elif self.path == "/frame":
+            body = FRAME
+        elif self.path.startswith("/stream"):
+            kind, body = "application/vnd.apple.mpegurl", "#EXTM3U\n"
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        for name, value in extra:
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+
+@unittest.skipUnless(sys.platform == "darwin" and shutil.which("cc"), "needs a Mac's own engine")
+class OwnBrowser(Phone):
+    @classmethod
+    def setUpClass(cls):
+        # A name of its own, because WebKit files what it keeps under the program's name.
+        cls.name = "couchpilot-test-" + uuid.uuid4().hex[:8]
+        cls.program = Path(BASE) / cls.name
+        source = str(settings.ROOT / "mac/browser.m")
+        frameworks = ["-framework", "Cocoa", "-framework", "WebKit"]
+        build = ["cc", "-DALONE", "-fobjc-arc", source, *frameworks, "-o", str(cls.program)]
+        subprocess.run(build, check=True)
+        cls.site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        Thread(target=cls.site.serve_forever, daemon=True).start()
+        cls.at = f"http://127.0.0.1:{cls.site.server_port}"
+        cls.kept = Path(pwd.getpwuid(os.getuid()).pw_dir) / "Library/WebKit" / cls.name
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.site.shutdown()
+        cls.site.server_close()
+        shutil.rmtree(cls.kept, ignore_errors=True)
+
+    def setUp(self):
+        super().setUp()
+        sites.add_site(self.at)
+        self.start()
+        self.bridge.for_ours("sign_out", host="127.0.0.1")
+
+    def tearDown(self):
+        self.stop()
+        super().tearDown()
+
+    def start(self):
+        port = str(self.server.server_port)
+        self.running = subprocess.Popen([self.program, port, settings.key()])
+        self.bridge.own.seen = 0
+        end = time.time() + 15
+        while not self.bridge.own.answers(5) and time.time() < end:
+            time.sleep(0.1)
+        self.assertTrue(self.bridge.own.answers(5), "it asks for work")
+
+    def stop(self):
+        self.running.terminate()
+        self.running.wait(10)
+
+    @property
+    def bridge(self):
+        return self.sofa.bridge
+
+    def test_a_sign_in_is_asked_for_once_kept_and_forgotten(self):
+        with self.assertRaises(Refusal) as no:
+            hands.read(self.bridge, self.at + "/watch-1")
+        self.assertEqual(no.exception.code, "signed_out")
+
+        hands.read(self.bridge, self.at + "/enter")  # in place of the person's window
+        page = hands.read(self.bridge, self.at + "/watch-1")
+        self.assertEqual(page["title"], "Episode 1")
+        self.assertEqual(page["links"], [["Episode 2", self.at + "/watch-2"]])
+
+        self.assertEqual(self.kept.stat().st_mode & 0o777, 0o700, "nobody else's to read")
+        time.sleep(1)
+        self.stop()  # the Mac restarts; the site had said "until the browser is closed"
+        self.start()
+        self.assertEqual(hands.read(self.bridge, self.at + "/watch-1")["title"], "Episode 1")
+
+        self.bridge.for_ours("sign_out", host="127.0.0.1")
+        with self.assertRaises(Refusal) as no:
+            hands.read(self.bridge, self.at + "/watch-1")
+        self.assertEqual(no.exception.code, "signed_out")
+
+    def test_a_sign_in_is_brought_over_from_chrome(self):
+        cookie = {
+            "name": "session",
+            "value": "abc",
+            "domain": "127.0.0.1",
+            "path": "/",
+            "httpOnly": True,
+        }
+        foreign = {**cookie, "domain": "accounts.example"}
+        answers = {
+            "open": {"tab": 1},
+            "cookies": {"cookies": [cookie, foreign]},
+            "run": {"results": [{"token": "t-1"}]},
+        }
+
+        def chrome():
+            while self.bridge.chrome:
+                job = self.bridge.next()
+                result = (
+                    {"results": [False]}
+                    if job.get("name") == "wall"
+                    else answers.get(job.get("op"), {})
+                )
+                self.bridge.done({"id": job.get("id"), "result": result})
+
+        Thread(target=chrome, daemon=True).start()
+        body = {"sign_in": "127.0.0.1", "from_chrome": True}
+        code, said = self.ask("/api/sites", body, X_Key=self.key, X_TV="1")
+        self.assertEqual((code, said["sites"][0]["signed_in"]), (200, True), said)
+        self.assertNotIn("abc", str(said), "and the cookie is not told to the page")
+        with mock.patch.object(self.bridge, "in_chrome", set()):
+            self.assertEqual(hands.read(self.bridge, self.at + "/watch-1")["title"], "Episode 1")
+            self.assertFalse(self.bridge.in_chrome, "read in our own browser")
+        with hands.Tab(self.bridge, self.at + "/watch-1") as tab:
+            self.assertEqual(tab.first("stored"), {"token": "t-1"})
+
+    def test_a_removed_site_leaves_nothing_behind(self):
+        hands.read(self.bridge, self.at + "/enter")
+        self.assertFalse(
+            sites.sites()[0].get("signed_in"), "nobody pressed Sign In; it knows them all the same"
+        )
+        self.ask("/api/sites", {"remove": "127.0.0.1"}, X_Key=self.key, X_TV="1")
+        sites.add_site(self.at)
+        with self.assertRaises(Refusal) as no:
+            hands.read(self.bridge, self.at + "/watch-1")
+        self.assertEqual(no.exception.code, "signed_out")
+
+    def test_signing_out_keeps_what_another_site_needs(self):
+        hands.read(self.bridge, self.at + "/enter")
+        self.bridge.for_ours("sign_out", host="127.0.0.1", keep=["127.0.0.1"])
+        self.assertEqual(hands.read(self.bridge, self.at + "/watch-1")["title"], "Episode 1")
+
+    def test_a_player_in_a_frame_is_started_and_its_stream_found(self):
+        hands.read(self.bridge, self.at + "/enter")
+        found = hands.play(self.bridge, self.at + "/watch-1")["streams"]
+        self.assertEqual(
+            [(s["url"], s["hls"]) for s in found], [(self.at + "/stream?token=1", True)]
+        )
+        said = found[0]["headers"]
+        self.assertEqual(said["Referer"], self.at + "/frame")
+        self.assertIn("session=abc", said["Cookie"], "the TV's request has to look like the page's")
+        self.assertIn("CouchPilot", said["User-Agent"], "it says who it is")
+        real = next(h for path, h in Site.seen if path.startswith("/stream"))
+        self.assertEqual(
+            (real["User-Agent"], real["Referer"]), (said["User-Agent"], said["Referer"])
+        )
+
+    def test_a_site_that_shows_strangers_something_else(self):
+        with self.assertRaises(Refusal) as no:
+            hands.play(self.bridge, self.at + "/teaser")
+        self.assertEqual(no.exception.code, "signed_out", "said as what it most likely is")
+        sites.set_signed_in("127.0.0.1", True)
+        with self.assertRaises(Refusal) as no:
+            hands.play(self.bridge, self.at + "/teaser")
+        self.assertEqual(
+            no.exception.code, "no_stream", "signed in, it is just a page without a video"
+        )
+
+    def test_it_stays_on_saved_sites(self):
+        for url in (self.at + "/away", "http://localhost:1/", "file:///etc/hosts"):
+            with self.assertRaises(Refusal) as no:
+                hands.read(self.bridge, url)
+            self.assertIn("not saved", no.exception.message)

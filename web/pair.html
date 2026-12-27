@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. -->
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>CouchPilot</title>
+  <link rel="icon" href="/icon.png" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #000;
+      color: #f4f3ef;
+      font:
+        17px/1.5 -apple-system,
+        system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 340px;
+      text-align: center;
+    }
+    img {
+      width: 230px;
+      margin-bottom: 2px;
+      filter: drop-shadow(0 0 44px rgb(255 190 130/0.12));
+    }
+    h1 {
+      font-size: 32px;
+      line-height: 1.08;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      margin-bottom: 10px;
+    }
+    p {
+      color: #98968f;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      width: 100%;
+      min-height: 52px;
+      margin-top: 22px;
+      border: 0;
+      border-radius: 26px;
+      background: #f4f3ef;
+      color: #0b0b0c;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    :focus-visible {
+      outline: 2px solid #f4f3ef;
+      outline-offset: 3px;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <img src="/hello.webp" alt="" />
+    <h1 id="head">Pair this device?</h1>
+    <p id="text" role="status">
+      This device will be able to control your TV and talk to Spudnik until you remove it.
+    </p>
+    <button id="go">Pair Device</button>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id),
+      code = new URLSearchParams(location.search).get("c");
+    const no = (head, text) => {
+      $("head").textContent = head;
+      $("text").textContent = text;
+      $("go").hidden = true;
+    };
+    if (!code)
+      no(
+        "Device not paired",
+        "On your Mac, open CouchPilot, go to Settings → Paired Devices, and tap Add Device (or run tv remote in Terminal).",
+      );
+    $("go").onclick = async () => {
+      $("go").disabled = true;
+      try {
+        const r = await fetch("/api/pair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-TV": "1" },
+          body: JSON.stringify({ code }),
+        });
+        if (r.ok) return location.replace("/");
+        no("This code has expired", (await r.json()).error.message);
+      } catch {
+        $("text").textContent = "Can't reach your Mac. Please try again.";
+        $("go").disabled = false;
+      }
+    };
+  </script>
+</html>

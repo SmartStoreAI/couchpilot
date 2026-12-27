@@ -1,0 +1,68 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* top bar */
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 16px;
+}
+header img {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+header div {
+  flex: 1;
+  min-width: 0;
+}
+header b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#where {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #161618;
+}
+.circle:active {
+  background: var(--press);
+}
+.circle.ink {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.pane {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 16px calc(var(--bar) + var(--low) + 20px);
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.pane::-webkit-scrollbar {
+  display: none;
+}
+.card {
+  background: var(--surface);
+  border-radius: 22px;
+  outline: 0;
+}

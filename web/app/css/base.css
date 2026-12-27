@@ -1,0 +1,123 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* CouchPilot: a switched-off screen, warm white, and one colour. Orange means that Spudnik is at work, and nothing else.
+   Things are set apart by one step of grey, never by an outline. */
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --surface: #0f0f10;
+  --bubble: #19191b;
+  --soft: #1b1b1d;
+  --press: #2b2b2e;
+  --hair: rgb(255 255 255/0.07);
+  --track: #2d2d30;
+  --text: #f4f3ef;
+  --text2: #98968f;
+  --ink: #f4f3ef;
+  --on-ink: #0b0b0c;
+  --spud: #ff7d1c;
+  --stop: #f4f3ef;
+  --raised: 0 10px 34px rgb(0 0 0/0.7);
+  --halo: 0 0 54px rgb(255 247 234/0.15);
+  --glass: rgb(22 22 24/0.74);
+  --line: 1px solid var(--hair);
+  --bar: 62px;
+  --low: max(16px, calc(env(safe-area-inset-bottom) - 14px));
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.45 -apple-system,
+    "SF Pro Text",
+    "Inter",
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    scale 150ms ease-out,
+    background-color 150ms ease-out;
+}
+button:active {
+  scale: 0.96;
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  scale: 1;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+svg.f {
+  fill: currentColor;
+  stroke: none;
+}
+h1,
+h2 {
+  letter-spacing: -0.03em;
+}
+#app {
+  height: 100dvh;
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.inapp #app {
+  padding-top: 26px;
+}
+.inapp ::-webkit-scrollbar {
+  display: none;
+} /* in the Mac app, the window's own buttons sit above the header */
+.t13 {
+  font-size: 13px;
+}
+.t2 {
+  color: var(--text2);
+}
