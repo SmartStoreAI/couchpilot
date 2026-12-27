@@ -18,7 +18,7 @@ from couchpilot.refusals import Refusal
 
 FAKE = """#!/bin/sh
 case "$1" in
-  devices) echo "List of devices attached"; [ ! -s "$(dirname "$0")/says" ] || printf '127.0.0.1:%s\\t%s\\n' PORT "$(cat "$(dirname "$0")/says")";;
+  devices) echo "List of devices attached"; d="$(dirname "$0")"; [ ! -e "$d/soon" ] || { n=$(($(cat "$d/soon") - 1)); [ $n -gt 0 ] && echo $n > "$d/soon" || { rm "$d/soon"; echo device > "$d/says"; }; }; [ ! -s "$(dirname "$0")/says" ] || printf '127.0.0.1:%s\\t%s\\n' PORT "$(cat "$(dirname "$0")/says")";;
   connect) echo "connect $2" >> "$(dirname "$0")/log";;
   pair) [ "$3" = 123456 ] && echo "Successfully paired to $2" && echo device > "$(dirname "$0")/says" || echo "Failed: Wrong code";;
 esac
@@ -39,6 +39,7 @@ class Access(unittest.TestCase):
             (adb, "program", lambda: str(self.exe) if self.exe.exists() else None),
             (adb, "found", {}),
             (adb, "looked", {}),
+            (adb, "SETTLES", 1),
             (adb, "announced", lambda kind, host, wait=4: self.heard.get(kind)),
             (store, "write", kept.__setitem__),
             (store, "read", lambda name, empty: kept.get(name, empty)),
@@ -74,6 +75,13 @@ class Access(unittest.TestCase):
         self.assertEqual(self.access.state(), "off")
         self.tv.close()
         self.assertEqual((self.access.state(), self.access.was_on()), ("off", True), "it sleeps")
+
+    def test_a_tv_that_takes_a_moment(self):
+        """As the real one does: connected, then "offline" for a moment, then there."""
+        self.put("offline")
+        (self.exe.parent / "soon").write_text("3")
+        self.done()
+        self.assertEqual(self.access.state(), "on")
 
     def test_wireless_debugging(self):
         """A TV without the old port: found by what it announces, let in with the code on its screen."""

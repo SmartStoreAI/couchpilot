@@ -20,6 +20,7 @@ CONNECT, PAIR = "_adb-tls-connect._tcp.local.", "_adb-tls-pairing._tcp.local."
 OURS = ROOT / "tools" / "platform-tools" / "adb"  # put there by screen_access.py
 SET_UP = "In CouchPilot, open Settings → Screen Access."
 MEMORY = "screen.json"
+SETTLES = 4  # seconds a new link may take before it works
 REST = 30  # seconds between two searches for a TV that may be asleep
 found: dict[str, int] = {}  # {host: the port of its Wireless debugging}
 looked: dict[str, float] = {}
@@ -103,16 +104,23 @@ def standing(host: str, look: bool = True) -> str:
     tv = door(host, look) if program() else None
     if not tv:
         return "off"
-    for again in (True, False):
+    knocked, until = False, time.monotonic() + SETTLES
+    while True:
         lines = (line.split() for line in words("devices").splitlines())
         said = next((line[1] for line in lines if len(line) > 1 and line[0] == tv), "")
         if said == "device":
             return "on"
-        if said in ("unauthorized", "authorizing", "connecting"):
+        if said in ("unauthorized", "authorizing"):
             return "asks"
-        if again:
+        if said and time.monotonic() < until:
+            time.sleep(
+                0.2
+            )  # a TV that has just let us in is "offline" or "connecting" for a moment
+        elif not knocked:
             knock(tv)
-    return "off" if tv.endswith(f":{PORT}") else "unpaired"
+            knocked, until = True, time.monotonic() + SETTLES
+        else:
+            return "off" if said or tv.endswith(f":{PORT}") else "unpaired"
 
 
 def pair(host: str, code: str) -> bool:
