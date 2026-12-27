@@ -41,6 +41,7 @@ APP_EXITS = {
     "browser_slow": 1,
     "busy": 1,
     "changed": 5,
+    "human_check": 1,
     "no_picture": 1,
     "no_sound": 1,
     "no_stream": 1,

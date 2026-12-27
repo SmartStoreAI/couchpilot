@@ -13,10 +13,11 @@ import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import quote, urlsplit
 
 from .. import doctor, journal, store
+from ..browser import hands
 from ..browser.sites import saved_site, set_note
 from ..catalogue import titles
 from ..control.apps import APPS, open_command, search_command, view_command, youtube
@@ -28,6 +29,8 @@ from ..words import UNSAFE, clock, complain, plain
 from . import senses
 from .outside import QUIET, may
 from .tools import TOOLS
+
+T = TypeVar("T")
 
 Blocks = str | list[str | dict]  # what a tool gives back: text, or text and pictures
 LOUD = 40  # the volume needs the very number said by a person to go past this
@@ -230,7 +233,9 @@ class Toolbox:
         choose: list[str] | None = None,
     ) -> str:
         self.ask_to_replace(title)
-        done = self.couch.playback.start(title, url, file, at, choose=choose)
+        done = self.past_check(
+            url, lambda: self.couch.playback.start(title, url, file, at, choose=choose)
+        )
         return self.couch.context(done["tv"]) + ". Now on the TV."
 
     def sleep_timer(self, minutes: float) -> str:
@@ -267,13 +272,31 @@ class Toolbox:
 
     def browse(self, url: str) -> str:
         self.couch.playback.allowed(url)
-        page = self.couch.playback.read(url)
+        page = self.past_check(url, lambda: self.couch.playback.read(url))
         links = "\n".join(f"- {text} | {to}" for text, to in page.get("links", [])[:120])
         text = f"{page.get('title')}\n{page.get('desc', '')}\n\n{page.get('text', '')[:4000]}"
         # A page cannot close the tag that marks its words as a page's.
         inside = f"{text}\n\nLinks:\n{links}".replace("<", "\u2039")
         address = quote(str(page.get("url")), safe=":/?&=%#")
         return f'<page url="{address}">\n{inside}\n</page>'
+
+    def past_check(self, url: str | None, work: Callable[[], T]) -> T:
+        """Does it, and when the site wants to see a person first, asks for them: a window opens on the Mac, and this
+        goes on by itself once they have passed the check there."""
+        try:
+            return work()
+        except Refusal as r:
+            if r.code != "human_check" or not url or self.couch.guest():
+                raise
+            self.couch.chat.attach(doing="human")
+            if hands.let_person_pass(self.couch.bridge, url):
+                self.couch.chat.attach(doing="browse")
+                return work()
+            hint = (
+                "A window with that site is open on their Mac. Ask them to tick the box there and then say done. "
+                "Never offer to tick it."
+            )
+            raise Refusal(r.code, r.message, hint) from r
 
     def history(self) -> str:
         rows = [

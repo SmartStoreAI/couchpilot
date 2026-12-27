@@ -11,6 +11,7 @@ const DOING = {
   control: "Controlling the TV…",
   library: "Searching your libraries…",
   browse: "Browsing the site…",
+  human: "Waiting for you. Tick the box in the window on your Mac…",
   site_note: "Saving a note…",
   play: "Starting on TV…",
   open_app: "Opening on TV…",

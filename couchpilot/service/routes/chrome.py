@@ -27,6 +27,11 @@ def job_done(app: App, request: Request) -> Any:
     said = request.said
     if "signed_in" in said:  # the person closed the sign-in window
         set_signed_in(str(said.get("host")), said["signed_in"] is True)
+        app.couch.bridge.person_done(str(said.get("host")), True)
+    if (
+        "passed" in said
+    ):  # the window for a site's check is closed: by itself after it, or by the person
+        app.couch.bridge.person_done(str(said.get("host")), said["passed"] is True)
     app.couch.bridge.done(said, ours(request))
     return {}
 

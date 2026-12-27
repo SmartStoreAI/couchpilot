@@ -67,6 +67,7 @@ static void flip(id thing, NSString *name, long value) {
 @property (copy) void (^opened)(NSString *problem); // until its first page is there
 @property (strong) NSTextField *advice;             // what its window says above the page
 @property (copy) NSString *signingIn;               // the host, when this is a person's window
+@property (copy) NSString *check;                   // and what tells whether the site is still checking them
 @end
 @implementation Page
 @end
@@ -405,7 +406,8 @@ static void lock(void) {
     w.releasedWhenClosed = NO;
     w.delegate = self;
     w.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-    w.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace;
+    w.collectionBehavior =
+        NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
     web.frame = w.contentView.bounds;
     web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     web.navigationDelegate = self;
@@ -413,6 +415,14 @@ static void lock(void) {
     [w.contentView addSubview:web];
     [w center];
     return w;
+}
+// macOS lets an app without a Dock icon no longer come to the front by itself, and a window behind the others is never
+// found. So a person's window stays above them until it is closed.
+- (void)present:(NSWindow *)w {
+    w.level = NSFloatingWindowLevel;
+    [NSApp activateIgnoringOtherApps:YES];
+    [w makeKeyAndOrderFront:nil];
+    [w orderFrontRegardless];
 }
 - (void)signIn:(NSDictionary *)job done:(Done)done {
     NSURL *u = [NSURL URLWithString:job[@"url"]];
@@ -424,10 +434,15 @@ static void lock(void) {
         p.signingIn = job[@"host"];
         p.web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:[self settings]];
         p.window = [self windowFor:p.web size:NSMakeSize(1000, 760)];
-        p.window.title = [@"Sign in to " stringByAppendingString:job[@"host"]];
+        BOOL check = [job[@"check"] boolValue];
+        p.check = check ? job[@"script"] : nil;
+        p.window.title = [check ? @"One moment for " : @"Sign in to " stringByAppendingString:job[@"host"]];
         NSTextField *say = [NSTextField
             labelWithString:
-                @"Sign in, then close this window. CouchPilot stays signed in and never sees your password."];
+                check ? @"This site wants to know that you are a person. Tick its box, and this window "
+                        @"closes by itself."
+                      : @"Sign in, then close this window. CouchPilot stays signed in and never sees "
+                        @"your password."];
         say.alignment = NSTextAlignmentCenter;
         say.textColor = NSColor.secondaryLabelColor;
         say.frame = NSMakeRect(0, 0, 1000, 26);
@@ -439,8 +454,7 @@ static void lock(void) {
         pages[id] = p;
         [p.web loadRequest:[NSURLRequest requestWithURL:u]];
     }
-    [NSApp activateIgnoringOtherApps:YES];
-    [pages[id].window makeKeyAndOrderFront:nil];
+    [self present:pages[id].window];
     done(@{}, nil);
 }
 - (void)windowWillClose:(NSNotification *)n {
@@ -449,6 +463,10 @@ static void lock(void) {
         if (p.window != n.object || !p.signingIn)
             continue;
         NSString *host = p.signingIn;
+        if (p.check) { // closed by the person, before the site was satisfied
+            [self shut:name];
+            return [self ask:@{@"host" : host, @"passed" : @NO} then:^(NSDictionary *_){}];
+        }
         // Signed in, as far as can be told: the page they left has no password field.
         [p.web evaluateJavaScript:
                    @"![...document.querySelectorAll('input[type=password]')].some(e => e.offsetParent)"
@@ -601,6 +619,21 @@ static BOOL covers(WKWebsiteDataRecord *r, NSString *host) {
     Page *p = [self pageOf:web];
     if (p.opened)
         p.opened(nil);
+    if (!p.check)
+        return;
+    // Is the site satisfied? Then the check is gone from the page, and the window has done its work.
+    [web callAsyncJavaScript:[p.check stringByAppendingString:@"\nreturn couchHands.human()"]
+                   arguments:nil
+                     inFrame:nil
+              inContentWorld:world
+           completionHandler:^(id still, NSError *e) {
+               NSString *name = [self->pages allKeysForObject:p].firstObject;
+               if (e || [still boolValue] || !name)
+                   return;
+               p.check = nil;
+               [self shut:name];
+               [self ask:@{@"host" : p.signingIn, @"passed" : @YES} then:^(NSDictionary *_){}];
+           }];
 }
 - (void)webView:(WKWebView *)web didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
     Page *p = [self pageOf:web];
@@ -618,7 +651,7 @@ static BOOL covers(WKWebsiteDataRecord *r, NSString *host) {
     WKWebView *small = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:c];
     NSWindow *w = [self windowFor:small size:NSMakeSize(520, 680)];
     w.title = from.window.title;
-    [w makeKeyAndOrderFront:nil];
+    [self present:w];
     return small;
 }
 - (void)webViewDidClose:(WKWebView *)web {

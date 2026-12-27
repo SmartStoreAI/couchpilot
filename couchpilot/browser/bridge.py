@@ -59,6 +59,7 @@ class Bridge:
         self.open: dict[str, Job] = {}
         self.in_chrome: set[str | None] = set()  # sites that are signed in there and not in ours
         self.sleepy: set[str | None] = set()  # sites whose player waits to be looked at
+        self.persons: dict[str, queue.Queue[bool]] = {}  # windows that wait for the person
 
     def answers(self, within: float) -> bool:
         """Has a browser been heard from in the last so many seconds?"""
@@ -103,6 +104,21 @@ class Bridge:
             problem = "CouchPilot's app on your Mac isn't open"
             raise Refusal("browser_away", problem, "Open CouchPilot on your Mac, then try again.")
         return self.call(op, **args)
+
+    def wait_for_person(self, host: str, wait: float, **args: Any) -> bool:
+        """Shows the person this site in a window, until they are done there."""
+        word = self.persons[host] = queue.Queue()
+        try:
+            self.for_ours("sign_in", host=host, **args)
+            return word.get(timeout=wait)
+        except queue.Empty:
+            return False
+        finally:
+            self.persons.pop(host, None)
+
+    def person_done(self, host: str, passed: bool) -> None:
+        if word := self.persons.get(host):
+            word.put(passed)
 
     def wake_chrome(self) -> None:
         if not settings.stand_in():

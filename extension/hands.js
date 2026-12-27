@@ -164,6 +164,15 @@ globalThis.couchHands = (() => {
         document.body.innerText.length < 2000
       );
     },
+    // Does the site first want to see that a person is visiting? That is for the person: nothing here presses it.
+    human() {
+      return (
+        document.title.startsWith("Just a moment") ||
+        !!document.querySelector(
+          '#challenge-form,#challenge-error-text,script[src*="/cdn-cgi/challenge-platform/"][src*="/orchestrate/"]',
+        )
+      );
+    },
     buttons() {
       return [...new Set(buttons().map(([, t]) => t))].slice(0, 40);
     },

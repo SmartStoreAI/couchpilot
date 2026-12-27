@@ -28,9 +28,15 @@ PLAYER = """<title>Episode 1</title><p>Some words.</p><a href="/watch-2">Episode
 FRAME = """<button class="big-play" style="width:200px;height:200px"
 onclick="fetch('/stream?token=1')">Play</button>"""
 
+# A site that wants to see a person first. The person's window is narrower than our unseen pages: a stand-in for a tick.
+CHECK = """<title>Just a moment...</title><p>Are you a person?</p><script>
+if (innerWidth < 1200) setTimeout(() => { document.cookie = "person=1; path=/"; location.reload() }, 400)
+</script>"""
+
 
 class Site(BaseHTTPRequestHandler):
     seen: list[tuple[str, dict]] = []
+    guarded = False
 
     def log_message(self, *_):
         pass
@@ -53,6 +59,8 @@ class Site(BaseHTTPRequestHandler):
             return
         elif self.path == "/teaser" and not inside:
             body = TEASER
+        elif self.path in ("/", "/guarded") and Site.guarded:
+            body = PLAYER if "person=1" in (self.headers.get("Cookie") or "") else CHECK
         elif self.path == "/frame":
             body = FRAME
         elif self.path.startswith("/stream"):
@@ -134,6 +142,19 @@ class OwnBrowser(Phone):
         with self.assertRaises(Refusal) as no:
             hands.read(self.bridge, self.at + "/watch-1")
         self.assertEqual(no.exception.code, "signed_out")
+
+    def test_a_check_for_a_person_is_shown_to_the_person(self):
+        """Not passed by us, and not left in a page that nobody sees: a window opens, and closes once it is done."""
+        with mock.patch.object(Site, "guarded", True):
+            page = self.at + "/guarded"
+            for work in (hands.read, hands.play):
+                with self.assertRaises(Refusal) as no:
+                    work(self.bridge, page)
+                self.assertEqual(no.exception.code, "human_check")
+            t = time.time()
+            self.assertTrue(hands.let_person_pass(self.bridge, page, wait=20))
+            self.assertLess(time.time() - t, 10, "it does not wait for a word from them")
+            self.assertEqual(hands.read(self.bridge, page)["title"], "Episode 1")
 
     def test_a_sign_in_is_brought_over_from_chrome(self):
         cookie = {

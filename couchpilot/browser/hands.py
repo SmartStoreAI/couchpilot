@@ -54,6 +54,7 @@ class Tab:
     def signed_in(self, no_video: bool = False) -> None:
         """Refuses when our browser met the site as a stranger: it got the sign-in page, or no video (`no_video`) on a
         site where nobody has signed in yet. Many sites show strangers a page of their own instead."""
+        self.no_check()
         site = saved_site(self.url)
         if not self.own or not site:
             return
@@ -68,6 +69,17 @@ class Tab:
                 else f"{site['host']} wants a sign-in",
                 "With an account there: Settings → Websites → Sign In opens the site on the Mac, once.",
             )
+
+    def no_check(self) -> None:
+        """Refuses when the site wants to see a person first. That check is the person's to pass, never ours."""
+        try:
+            check = self.first("human")
+        except Refusal:  # an extension from before this question
+            check = False
+        if check:
+            host = urlsplit(self.url).hostname
+            problem = f"{host} is checking that a person is visiting"
+            raise Refusal("human_check", problem, "Only a person can pass it, on the Mac.")
 
     def awake(self) -> bool:
         """Lets the page run as if someone were looking at it. With the Mac locked, or the window covered, Chrome calls
@@ -118,12 +130,21 @@ def in_tab(bridge: Bridge, url: str, work: Callable[[Tab], T]) -> T:
             with Tab(bridge, url) as tab:
                 return work(tab)
         except Refusal as r:
-            if r.code != "signed_out" or not chrome:
+            if r.code not in ("signed_out", "human_check") or not chrome:
                 raise
     with Tab(bridge, url, chrome=True) as tab:
         done = work(tab)
     bridge.in_chrome.add(site.get("host"))  # asked there first from now on, until they sign in here
     return done
+
+
+def let_person_pass(bridge: Bridge, url: str, wait: float = 85) -> bool:
+    """Opens the site in a window on the Mac, where the person passes its check. True once they have."""
+    site = saved_site(url)
+    if not site:
+        return False
+    host, script = site["host"], SCRIPT.read_text()
+    return bridge.wait_for_person(host, wait, url=site["url"], check=True, script=script)
 
 
 def bring_sign_in(bridge: Bridge, site: dict) -> None:
