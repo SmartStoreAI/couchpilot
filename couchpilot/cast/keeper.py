@@ -68,7 +68,8 @@ def serve(src: Source) -> tuple[file_server.Server, Relay | None, dict]:
         path, kind = f"{base}{quote(video.name)}", MIME[video.suffix.lower()]
         files[path] = (video, kind)
     else:
-        relay, kind = Relay(base, src["url"], src["headers"]), src["type"]
+        relay = Relay(base, src["url"], src["headers"], tape=bool(src.get("tape")))
+        kind = src["type"]
         path = relay.path("p" if src["kind"] == "hls" else "f", src["url"])
     if src.get("subs"):
         files[base + "subs.vtt"] = (subtitles.to_vtt(src["subs"], src.get("file")), "text/vtt")

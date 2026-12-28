@@ -17,7 +17,7 @@ Open **Settings** and complete **Finish Setup**. If macOS asks for access to you
 | **Chrome extension** (optional) | Install it to cast from Chrome |
 | **Screen Access** (optional) | Let Spudnik see the TV's screen. See below |
 
-- To add a website: **Settings > Websites**. Press **Sign In** if it needs an account. Add a note to tell Spudnik how the site works, for example "Use server 2".
+- To add a website: press the CouchPilot TV button on it in Chrome, ask Spudnik for it, or use **Settings > Websites**. Press **Sign In** if it needs an account. Add a note to tell Spudnik how the site works, for example "Use server 2".
 - AI use counts towards your own plan. Claude also accepts an Anthropic API key.
 - For sites that use **Sign in with Google**: sign in to the site in Chrome, then choose **Use Chrome Sign-In**.
 
@@ -54,13 +54,15 @@ Press **Control-Option-T**, or tap the **laptop** icon on your phone. Press agai
 | Photos or PDF | Full screen. Change pages from your phone |
 | Anything else | Your whole screen |
 
-First time: choose **Allow**, then turn on CouchPilot in **System Settings > Privacy & Security > Accessibility**. Screen mirroring needs it.
+First time: choose **Allow**, then turn on CouchPilot in **System Settings > Privacy & Security > Accessibility** (on macOS 27: **Device Control and Data Access**). Screen mirroring needs it.
 
 ### Cast from Chrome
 
 1. Start the video.
 2. Click **CouchPilot TV** in the toolbar.
-3. Choose **Play on TV**. For YouTube and streaming services, choose **Open on TV**.
+3. Choose **Play on TV**. A new website is added to your list. For YouTube and streaming services, choose **Open on TV**.
+
+Some sites play only in their own player. CouchPilot then opens the page in a second tab in Chrome and sends what plays there. Leave Chrome open until the video ends. Starting and skipping take about 15 seconds. The picture is as sharp as in Chrome; some sites lower it when an ad blocker is on.
 
 Netflix, Disney+ and other protected services play only in their TV apps.
 

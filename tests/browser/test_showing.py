@@ -1,0 +1,302 @@
+# Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+"""A site that gives its video only to its own player: what that player shows becomes an ordinary video for the TV."""
+
+import base64
+import subprocess
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from unittest import mock
+
+from couchpilot.browser import showing
+from couchpilot.refusals import Refusal
+from tests.support import LivingRoom, make_films
+
+setUpModule = make_films
+PAGE = "https://shows.example/show/tap-01-70.html"
+
+
+def tape(seconds: int) -> bytes:
+    """What Chrome's recorder makes: MP4 in fragments."""
+    picture = f"testsrc2=s=320x180:r=24:d={seconds}"
+    make = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", picture, "-c:v", "h264_videotoolbox"]
+    how = ["-g", "24", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "-"]
+    return subprocess.run([*make, *how], capture_output=True, check=True).stdout
+
+
+class PretendChrome:
+    """A page with a 40 second film, and a recorder that is faster than the clock."""
+
+    def __init__(self, broken: bool = False):
+        self.moves: list = []
+        self.left = b""
+        self.plays, self.extension = not broken, "3.3.0"
+
+    def __call__(self, op, timeout=45, **job):
+        self.moves.append((op, job.get("name"), job.get("args")))
+        if op == "open":
+            return {"tab": 1, "url": job["url"], "title": "t"}
+        return {"results": [x for x in [self.answer(job)] if x is not None]} if op == "run" else {}
+
+    def answer(self, job):
+        match job["name"]:
+            case "film":
+                return (
+                    {
+                        "d": 40.5,
+                        "w": 320,
+                        "h": 180,
+                        "size": 9,
+                        "frame": "f",
+                        "extension": self.extension,
+                    }
+                    if self.plays
+                    else None
+                )
+            case "read":
+                return {"title": "Tập 01 Show"}
+            case "record":
+                self.left = tape(40 - job["args"][1])
+                return {"at": job["args"][1]}
+            case "take":
+                now, self.left = self.left[:200_000], self.left[200_000:]
+                data = base64.b64encode(now).decode()
+                return {
+                    "data": data,
+                    "more": bool(self.left),
+                    "broken": False,
+                    "ended": not self.left,
+                }
+            case _:
+                return False
+
+
+class Shown(LivingRoom):
+    def open(self, chrome):
+        self.couch.bridge.call = chrome
+        shown = showing.Showing(self.couch.bridge, PAGE, lambda: True)
+        self.addCleanup(lambda: setattr(shown, "over", True))
+        return shown, shown.open()
+
+    def get(self, url):
+        for _ in range(5):
+            try:
+                return urllib.request.urlopen(url, timeout=10).read()
+            except urllib.error.HTTPError as e:
+                if e.code != 503:
+                    raise
+        raise AssertionError("it never came")
+
+    def test_the_tv_gets_an_ordinary_video(self):
+        chrome = PretendChrome()
+        shown, stream = self.open(chrome)
+        self.assertEqual((stream["found"]["duration"], stream["title"]), (40, "Tập 01 Show"))
+        self.assertFalse(
+            [m for m in chrome.moves if m[1] == "record"], "nothing before it is asked"
+        )
+        base = stream["url"].rsplit("/", 1)[0]
+        text = self.get(stream["url"]).decode()
+        self.assertEqual(text.count("#EXTINF"), 20)
+        self.assertTrue(text.rstrip().endswith("#EXT-X-ENDLIST"))
+        with self.assertRaises(urllib.error.HTTPError) as c:  # a still for the phone
+            urllib.request.urlopen(f"{base}/10.ts?look", timeout=10)
+        self.assertEqual((c.exception.code, shown.taking), (503, None), "a look moves nothing")
+        self.assertEqual(self.get(f"{base}/10.ts")[:1], b"G")
+        self.assertEqual([m[2][1] for m in chrome.moves if m[1] == "record"], [20])
+        self.assertEqual(self.get(f"{base}/2.ts")[:1], b"G", "and back again")
+        self.assertEqual([m[2][1] for m in chrome.moves if m[1] == "record"], [20, 4])
+        for wrong in ("20.ts", "../secret", "film.mp4"):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(f"{base}/{wrong}", timeout=10)
+        shown.over = True
+        end = time.time() + 10
+        while shown.pieces.exists() and time.time() < end:
+            time.sleep(0.1)
+        self.assertFalse(shown.pieces.exists(), "nothing stays behind")
+
+    def test_what_the_tv_no_longer_wants_does_not_pull_the_player_back(self):
+        chrome = PretendChrome()
+        shown, _ = self.open(chrome)
+        shown.length, shown.count = 400, 200
+        shown.still_there = lambda: True
+        chrome.answer = lambda job, real=chrome.answer: (
+            {"data": "", "more": False, "broken": False, "ended": False}  # nothing comes yet
+            if job["name"] == "take"
+            else real({**job, "args": ["f", 0]} if job["name"] == "record" else job)
+        )
+        waiting = [threading.Thread(target=shown.piece, args=(n,)) for n in (3, 4, 5)]
+        for each in waiting:
+            each.start()
+        time.sleep(1)
+        far = threading.Thread(target=shown.piece, args=(150,))
+        far.start()
+        for each in waiting:
+            each.join(3)
+            self.assertFalse(each.is_alive(), "it is told to ask again, if it still wants to")
+        time.sleep(1)
+        self.assertEqual((shown.start, shown.move), (150, None))
+        self.assertEqual(shown.runs, 2)
+        shown.over = True
+
+    def test_a_page_that_does_not_play_is_closed_again(self):
+        chrome = PretendChrome(broken=True)
+        with mock.patch.object(showing, "LOADING", 0.5), self.assertRaises(Refusal) as c:
+            self.open(chrome)
+        self.assertEqual((c.exception.code, chrome.moves[-1][0]), ("no_stream", "close"))
+
+    def test_an_extension_from_before_is_not_used(self):
+        chrome = PretendChrome()
+        chrome.extension = "3.2.0"
+        with self.assertRaises(Refusal) as c:
+            self.open(chrome)
+        self.assertEqual((c.exception.code, chrome.moves[-1][0]), ("browser_away", "close"))
+
+    def test_spudnik_only_asks_for_the_page(self):
+        locked = {"error": "only its own", "hint": None, "refused": True}
+        self.couch.playback.inspect = lambda streams: {"items": [locked for _ in streams]}
+        self.browser(streams=["https://cdn.example/list"])
+        ready = {"kind": "hls", "type": "application/x-mpegURL", "duration": 40, "tape": True}
+        stream = {"url": "http://127.0.0.1:1/x", "headers": {}, "title": "t", "page": PAGE}
+        with mock.patch.object(showing.Showing, "open", lambda s: {**stream, "found": ready}):
+            self.couch.playback.start(url=PAGE, at=0)
+            self.assertTrue(self.couch.playback.keeps_to_itself(PAGE))
+        self.assertEqual(self.changed[-1][1], stream["url"])
+        self.assertNotIn(PAGE, self.couch.playback.streams, "it is not there any more later")
+
+    def test_the_one_that_plays_stays_until_the_next_has_taken_its_place(self):
+        playback, made = self.couch.playback, []
+
+        def pretend_open(shown):
+            made.append(shown)
+            ready = {"kind": "hls", "type": "x", "duration": 40, "tape": True}
+            return {
+                "url": "http://127.0.0.1:1/x",
+                "headers": {},
+                "title": "t",
+                "page": PAGE,
+                "found": ready,
+            }
+
+        with mock.patch.object(showing.Showing, "open", pretend_open):
+            playback.play_seen(PAGE, None, 0)
+            with self.assertRaises(Refusal):  # canceled just before it reached the TV
+                playback.put_on(playback.show(PAGE), None, 0, wanted=lambda: False)
+            self.assertEqual([s.over for s in made], [False, True])
+            playback.play_seen(PAGE, None, 0)
+        self.assertEqual([s.over for s in made], [True, True, False])
+        self.assertIs(playback.showing, made[2])
+
+    def test_back_again_after_the_end_and_when_the_tab_is_gone(self):
+        chrome = PretendChrome()
+        shown, stream = self.open(chrome)
+        base = stream["url"].rsplit("/", 1)[0]
+        self.get(f"{base}/18.ts")
+        end = time.time() + 8
+        while not shown.ended and time.time() < end:
+            time.sleep(0.1)
+        self.assertTrue(shown.ended)
+        real = chrome.answer
+
+        def answer(job):
+            opened = [m[0] for m in chrome.moves].count("open")
+            return None if job["name"] == "film" and opened == 1 else real(job)
+
+        chrome.answer = answer
+        with mock.patch.object(showing, "AGAIN", 0.5):
+            self.assertEqual(self.get(f"{base}/3.ts")[:1], b"G")
+        self.assertEqual([m[0] for m in chrome.moves].count("open"), 2)
+
+    def test_a_new_player_in_the_same_page_is_taken_up_without_a_pause(self):
+        chrome = PretendChrome()
+        shown, stream = self.open(chrome)
+        base = stream["url"].rsplit("/", 1)[0]
+        real, name = chrome.answer, ["f"]
+
+        def answer(job):
+            if job["name"] == "film":
+                return {**real(job), "frame": name[0]}
+            if job["name"] in ("take", "record") and job["args"][0] != name[0]:
+                return None
+            got = real(job)
+            if job["name"] == "take" and name[0] == "f" and shown.head > 7:
+                name[0] = "g"  # the page has put in another
+                return None
+            return (
+                {**got, "more": True, "ended": False}
+                if job["name"] == "take" and name[0] == "g"
+                else got
+            )
+
+        chrome.answer = answer
+        chrome_take = shown.take
+        shown.take = lambda: (time.sleep(0.05), chrome_take())
+        for n in range(12):
+            self.assertEqual(self.get(f"{base}/{n}.ts")[:1], b"G")
+        self.assertEqual([m[0] for m in chrome.moves].count("open"), 1, "in the same tab")
+
+    def test_old_pieces_go(self):
+        shown, stream = self.open(PretendChrome())
+        base = stream["url"].rsplit("/", 1)[0]
+        with mock.patch.object(showing, "BEHIND", 3):
+            self.get(f"{base}/0.ts")
+            self.get(f"{base}/10.ts")
+            time.sleep(1)
+        self.assertEqual(min(shown.ready), 7)
+
+    def test_the_button_adds_the_site_and_plays(self):
+        from couchpilot.browser.sites import saved_site
+        from couchpilot.service.routes import chrome as door
+
+        page, app = "https://new.example/watch/1", mock.Mock(couch=self.couch)
+        said = {"url": page, "title": "One", "at": 7}
+        with mock.patch.object(
+            self.couch.playback, "show", lambda url: {"url": url, "page": url, "title": "t"}
+        ):
+            done = door.play_page(app, mock.Mock(said=said))
+        self.assertTrue(saved_site(page))
+        self.assertIn("new.example is now in your websites", done["said"])
+        self.assertEqual(self.changed[-1], ({"at": 7}, page))
+
+    def test_a_site_nothing_came_of_is_not_kept(self):
+        from couchpilot.browser.sites import saved_site
+        from couchpilot.service.routes import chrome as door
+
+        page = "https://new.example/watch/1"
+        self.couch.bridge.call = PretendChrome(broken=True)
+        asks = mock.Mock(said={"url": page})
+        with mock.patch.object(showing, "LOADING", 0.5), self.assertRaises(Refusal):
+            door.play_page(mock.Mock(couch=self.couch), asks)
+        self.assertFalse(saved_site(page))
+        self.assertFalse(self.couch.playback.keeps_to_itself(page))
+
+    def test_a_player_that_keeps_stopping_is_given_up(self):
+        chrome = PretendChrome()
+        shown, _ = self.open(chrome)
+        real = chrome.answer
+        broken = {"data": "", "more": False, "broken": True, "ended": False}
+        chrome.answer = lambda job: broken if job["name"] == "take" else real(job)
+        self.assertIsNone(shown.piece(3))
+        self.assertTrue(shown.over)
+
+    def test_the_next_episode_by_the_pages_own_list(self):
+        show = PAGE.rsplit("/", 1)[0]
+        links = [
+            ["01", PAGE],
+            ["Tập 02", f"{show}/tap-02-93.html"],
+            ["2", "https://else.example/2"],
+        ]
+        self.browser({"links": links, "title": "Tập 01 Show"})
+        self.couch.playback.own_player["shows.example"] = time.time()
+        self.assertEqual(self.couch.playback.neighbour(PAGE), f"{show}/tap-02-93.html")
+        self.assertEqual(
+            self.couch.playback.neighbour(f"{show}/xem.html"), f"{show}/tap-02-93.html"
+        )
+        with self.assertRaises(Refusal):
+            self.couch.playback.neighbour(f"{show}/tap-02-93.html")
+
+
+if __name__ == "__main__":
+    unittest.main()

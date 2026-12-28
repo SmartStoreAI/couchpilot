@@ -31,6 +31,21 @@ PLAYLIST_LIMIT = 5_000_000
 Piece = tuple[bytes, str]  # its bytes, and its type
 
 
+def said_by(e: Exception) -> str:
+    """What a site gave as its reason, for the log. Only words we know: the rest of its answer may hold an address or a
+    name that is nobody's business."""
+    if not isinstance(e, urllib.error.HTTPError):
+        return ""
+    try:
+        text = e.read(400).decode("utf-8", "replace").lower()
+    except (OSError, ValueError):
+        text = ""
+    known = [w for w in ("bot", "token", "expired", "denied", "region", "captcha") if w in text]
+    if e.headers.get("cf-mitigated"):
+        known.append("cloudflare")
+    return f" ({', '.join(known)})" if known else ""
+
+
 class Relay:
     """Rewrites playlists so every playlist, key and segment comes through this Mac. It keeps the next minute
     or so of video at hand and asks again for what the site stumbles over, so that the TV never sees it."""
@@ -39,7 +54,9 @@ class Relay:
     KEPT = 30
     BIG = 40_000_000  # bytes; a piece past this is passed through instead of held
 
-    def __init__(self, base: str, url: str, headers: dict):
+    def __init__(self, base: str, url: str, headers: dict, tape: bool = False):
+        """`tape`: its pieces are made when the TV asks for them (browser/showing.py), so none is asked for early."""
+        self.tape = tape
         self.base, self.headers, self.origin = base, headers, urlsplit(url).hostname
         self.names: dict[str, str] = {}  # the real address behind each of ours
         self.lock, self.pool = threading.Lock(), ThreadPoolExecutor(3)
@@ -71,6 +88,7 @@ class Relay:
                 code = getattr(e, "code", None)
                 if n == tries or (code in (404, 410) and n > 1):
                     why = f"HTTP {code}" if code else type(e).__name__
+                    why += f" from {urlsplit(url).hostname}" + said_by(e)
                     gave_up = f"the site did not give a piece after {n} tries: {why}"
                     journal.event("stream", gave_up)
                     raise
@@ -135,7 +153,8 @@ class Relay:
         return "\n".join(out) + "\n"
 
     # --- giving it to the TV ---
-    def answer(self, tv: BaseHTTPRequestHandler) -> None:
+    def answer(self, tv: BaseHTTPRequestHandler, only_look: bool = False) -> None:
+        """`only_look`: it is this Mac that asks, for a still or some sound, and not the TV."""
         m = re.fullmatch(r"([psmkf])/([\w=-]+)(?:\.\w+)?", tv.path[len(self.base) :])
         url = self.names.get(m[2]) if m else None
         if not m or not url:
@@ -147,6 +166,8 @@ class Relay:
                 return self.hand(tv, d.read(), TYPES.get(kind, "application/octet-stream"))
         asked = tv.headers.get("Range")
         span = re.fullmatch(r"bytes=(\d+)-(\d*)", (asked or "").strip())
+        if self.tape and kind == SEGMENT:
+            return self.pass_through(tv, kind, url + ("?look" if only_look else ""), None)
         if kind in (SEGMENT, FMP4) and url in self.order and (span or not asked):
             try:
                 got = self.piece(url)

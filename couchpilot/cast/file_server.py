@@ -61,7 +61,7 @@ def make_server(ip: str, allowed: str, files: Files, relay=None) -> Server:
             if not relay or not self.path.startswith(relay.base):
                 return self.send_error(404)
             try:
-                relay.answer(self)
+                relay.answer(self, only_look=who != allowed)
             except (ConnectionError, TimeoutError):
                 self.close_connection = True
 

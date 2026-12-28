@@ -7,6 +7,7 @@ while this one plays. So by the time they are wanted nothing needs Chrome, or an
 """
 
 import re
+import shutil
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -15,6 +16,7 @@ from urllib.parse import urlsplit
 
 from . import doctor, journal, store
 from .browser import hands
+from .browser.showing import Showing, folder
 from .browser.sites import next_page, saved_site, sites
 from .cast import player
 from .cast.tv import Source, Stream
@@ -28,9 +30,19 @@ T = TypeVar("T")
 GOOD_FOR = 6 * 3600  # seconds a found stream is tried again without asking the page
 STREAMS_KEPT = 40
 AHEAD = 3  # episodes looked up before they are wanted
+SIGNING_IN = 240  # seconds a person gets for it
 WARM = 100  # seconds before its start that the next one's keeper may be started
-EXPIRED = ("site_unreachable", "not_a_video", "tv_rejected")
+EXPIRED = ("site_unreachable", "own_player", "not_a_video", "tv_rejected")
+SHOWABLE = (
+    "own_player",
+    "no_stream",
+    "signed_out",
+)  # what may still play in Chrome, for the TV to see
 NUMBER = re.compile(r"(\d+)\D*$")  # the last one in an address
+EPISODE = re.compile(r"(?:tập|episode|ep\.?)\s*0*(\d+)", re.I)  # in a page's title
+LINKED = re.compile(
+    r"(?:(?:tập|episode|ep\.?)\s*)?0*(\d+)", re.I
+)  # all there is to an episode's link
 
 
 def always() -> bool:
@@ -46,12 +58,18 @@ class Playback:
         self.linked: set[str] = set()  # next pages that the site itself has been seen to link to
         self.warm: dict[str, dict | None] = {}  # by page: a keeper that has fetched the opening
         self.browsing = threading.Lock()  # one page at a time in Chrome
+        self.own_player: dict[
+            str | None, float
+        ] = {}  # hosts that give it to nobody else, and when they last did so
+        self.showing: Showing | None = None  # what plays in Chrome for the TV
+        self.coming: Showing | None = None  # and what is to take its place
+        shutil.rmtree(folder(), ignore_errors=True)  # what a restart left
 
     def allowed(self, url: str) -> dict:
         site = saved_site(url)
         if not site:
             saved = ", ".join(s["host"] for s in sites()) or "none"
-            hint = f"Saved: {saved}. Use propose_site to offer it."
+            hint = f"Saved: {saved}. propose_site asks them to add it; then go on."
             raise Refusal("not_saved", "That site isn't in your saved websites", hint)
         return site
 
@@ -66,6 +84,8 @@ class Playback:
         try:
             return work()
         except Refusal as r:
+            if r.code == "signed_out" and not self.couch.guest():
+                return self.past_sign_in(url, work)
             if r.code != "human_check" or self.couch.guest():
                 raise
             host = urlsplit(url).hostname
@@ -87,6 +107,16 @@ class Playback:
             else:
                 hint = "The window was closed before the site was satisfied. Try again to open it."
             raise Refusal(r.code, r.message, hint) from r
+
+    def past_sign_in(self, url: str, work: Callable[[], T]) -> T:
+        """The same for a site that wants a sign-in: after a Yes its window opens on the Mac, and once the person has
+        closed it this goes on."""
+        site = self.allowed(url)
+        self.couch.must_agree(f"Sign in to {site['host']}? It opens on your Mac.")
+        if self.couch.bridge.wait_for_person(site["host"], SIGNING_IN, url=site["url"]) is None:
+            hint = "The window is still open on the Mac. Sign in there, then ask again."
+            raise Refusal("signed_out", f"{site['host']} waits for your sign-in", hint)
+        return work()
 
     # --- putting something on ---
     def start(
@@ -133,20 +163,59 @@ class Playback:
             journal.event("start", f"{what} did not start: {r.message}{locked}")
             raise
 
+    def play_seen(self, url: str, title: str | None, at: float | None) -> dict:
+        """A page that the person has playing in Chrome in front of them, where no address of the video is to be had."""
+        self.allowed(url)
+        return self.put_on(self.show(url), title, at)
+
     def find_stream(
         self, url: str, choose: Iterable[str] | None = None, quiet: bool = False
     ) -> Stream:
-        """The video of a page, found by opening it in Chrome; kept, so that it can be put on again without Chrome."""
+        """The video of a page, found by opening it in a browser; kept, so that it can be put on again without one."""
         if is_ref(url):
             stream = connected.stream(url)
             self.streams[stream["page"]] = (stream, time.time())
             return stream
-        with self.browsing:
-            page = hands.play(self.couch.bridge, url, choose or (), self.couch.still_wanted, quiet)
-        at = page.get("url") or url
-        self.allowed(at)
-        stream = {**self.best(page.get("streams") or []), "title": page.get("title"), "page": at}
+        if self.keeps_to_itself(url) and not quiet:
+            return self.show(url, choose or ())
+        try:
+            with self.browsing:
+                page = hands.play(
+                    self.couch.bridge, url, choose or (), self.couch.still_wanted, quiet
+                )
+            at = page.get("url") or url
+            self.allowed(at)
+            best = self.best(page.get("streams") or [])
+        except Refusal as r:
+            there = r.code == "own_player" or self.couch.bridge.chrome.answers(45)
+            if quiet or r.code not in SHOWABLE or not there:
+                raise
+            try:
+                return self.show(url, choose or ())
+            except Refusal as why:
+                raise (why if r.code == "own_player" else r) from why
+        stream = {**best, "title": page.get("title"), "page": at}
         self.keep_stream(url, stream)
+        return stream
+
+    def keeps_to_itself(self, page: str | None) -> bool:
+        """Is this on a site that gave its video to nobody but its own player lately?"""
+        since = self.own_player.get(urlsplit(page).hostname) if page else None
+        return since is not None and time.time() - since < GOOD_FOR
+
+    def show(self, url: str, choose: Iterable[str] = ()) -> Stream:
+        """The page's own player, in the person's Chrome, with what it shows on its way to the TV. What is on stays on
+        until this has taken its place."""
+
+        def wanted() -> bool:
+            return self.couch.state()["page"] == url
+
+        with self.browsing:
+            showing = Showing(self.couch.bridge, url, wanted, choose)
+            stream = showing.open()
+        if self.coming:
+            self.coming.over = True
+        self.coming = showing
         return stream
 
     def best(self, streams: list[dict]) -> Stream:
@@ -160,8 +229,10 @@ class Playback:
         good = [s for s in looked if not s.get("error") and s["url"] not in parts]
         good = [s for s in good if s["kind"] == "hls"] or good
         if not good:
-            problem = looked[0].get("error") or "That page's video cannot be played"
-            raise Refusal("no_stream", problem, looked[0].get("hint"))
+            own = next((s for s in looked if s.get("refused")), None)
+            first = own or looked[0]
+            problem = first.get("error") or "That page's video cannot be played"
+            raise Refusal("own_player" if own else "no_stream", problem, first.get("hint"))
         return max(good, key=lambda s: (s.get("duration") or 0, s.get("height") or 0))
 
     def keep_stream(self, url: str, stream: Stream) -> None:
@@ -169,7 +240,22 @@ class Playback:
         for old in list(self.streams)[:-STREAMS_KEPT]:
             self.streams.pop(old, None)
 
-    def put_on(
+    def put_on(self, stream: Stream, *args: Any, **more: Any) -> dict:
+        coming, self.coming = self.coming, None
+        try:
+            done = self.load(stream, *args, **more)
+        except BaseException:
+            if coming:
+                coming.over = True
+            raise
+        if coming:
+            if self.showing:
+                self.showing.over = True
+            self.showing = coming
+            self.own_player[urlsplit(coming.url).hostname] = time.time()
+        return done
+
+    def load(
         self,
         stream: Stream,
         title: str | None,
@@ -183,7 +269,7 @@ class Playback:
         if if_rev and self.couch.elsewhere():
             raise Refusal("nothing_playing", "Something else is playing on the TV now")
         title = UNSAFE.sub("", title or stream["title"] or "")[:200]
-        known = ("headers", "page", "duration", "words")
+        known = ("headers", "page", "duration", "words", "found")
         going_on = {"title": title, **{k: stream[k] for k in known if k in stream}}
         warm = self.warm.pop(stream["page"], None)
         if warm and warm["keeper"][0].poll() is None and at == 0:
@@ -207,11 +293,14 @@ class Playback:
         if_rev = "idle" if on_its_own else None
         if is_ref(after):
             return self.start(None, after, at=0, if_rev=if_rev)
-        return self.start(counted_up(title, page, after), after, at=0, if_rev=if_rev)
+        named = counted_up(title, page, after) if after == next_page(page) else None
+        return self.start(named, after, at=0, if_rev=if_rev)
 
     def neighbour(self, page: str) -> str:
         """The next episode's page, once the site itself has been seen to link to it."""
         after = next_page(page)
+        if self.keeps_to_itself(page):
+            after = self.next_linked(page) or after
         if not after or not saved_site(after):
             hint = "Next Episode works on saved websites with numbered episode URLs."
             raise Refusal("not_found", "No next episode found", hint)
@@ -225,6 +314,24 @@ class Playback:
                 pages = [p for p in (page, show) if saved_site(p)]
                 if not any(self.read(p, find).get("linked") for p in pages):
                     raise Refusal("not_found", "No next episode found on this page")
+            self.linked.add(after)
+        return after
+
+    def next_linked(self, page: str) -> str | None:
+        """The next episode by the page's own list, for sites whose addresses do not count up."""
+        with self.browsing:
+            seen = self.read(page)
+        folder_ = page.split("?")[0].rsplit("/", 1)[0] + "/"
+        numbered = {
+            int(m[1]): url
+            for name, url in reversed(seen["links"])
+            if url.startswith(folder_) and (m := LINKED.fullmatch(name.strip()))
+        }
+        now = next((n for n, url in numbered.items() if url == page), None)
+        if now is None and (m := EPISODE.search(seen["title"] or "")):
+            now = int(m[1])
+        after = numbered.get(now + 1) if now is not None else None
+        if after:
             self.linked.add(after)
         return after
 
@@ -293,6 +400,8 @@ class Playback:
         page = s["page"]
         if s["state"] != "playing" or not page or not saved_site(page):
             return None
+        if self.keeps_to_itself(page):
+            return None  # its episodes are opened when they are wanted
         if (s["position"] or 0) < 45 or self.couch.chat.busy:
             return None
         return page if is_ref(page) or self.couch.bridge.answers(45) else None

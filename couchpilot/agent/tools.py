@@ -258,11 +258,22 @@ TOOLS = [
     tool(
         "propose_site",
         (
-            "Offer to save a site that is not saved yet. The person sees an Add button; nothing "
-            "is saved until they press it."
+            "Ask the person to add a site that is not saved yet. It waits for their Yes on the phone; after it the "
+            "site can be used at once, so go on with what they asked."
         ),
         ["url"],
         url=text("Its address"),
+    ),
+    tool(
+        "mirror",
+        (
+            "Show the Mac's whole screen on the TV, by the Mac's own Screen Mirroring: for a site whose video plays "
+            "only in its own player. Give `url` to open that page in their browser first; they press play there. "
+            "They are asked for a yes, since the TV then shows everything on that screen."
+        ),
+        ["on"],
+        on={"type": "boolean"},
+        url=text("The page to open on the Mac first, on a saved site"),
     ),
     tool("history", "What was watched lately, newest first."),
     tool(

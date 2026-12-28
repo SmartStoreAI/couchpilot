@@ -108,8 +108,12 @@ static id waitFor(double seconds, id (^look)(void)) {
 static NSString *pressTV(NSString *name, BOOL connect) {
     if (!AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)
                                            @{(__bridge id)kAXTrustedCheckOptionPrompt : @YES}))
-        return @"To show your whole screen, allow CouchPilot in System Settings → Privacy & Security → "
-               @"Accessibility, then try again.";
+        return [NSString
+            stringWithFormat:@"To show your whole screen, allow CouchPilot in System Settings → Privacy & "
+                             @"Security → %@, then try again.",
+                             NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+                                 ? @"Device Control and Data Access" // what macOS 27 calls it
+                                 : @"Accessibility"];
     NSString *const settings = @"com.apple.systempreferences";
     BOOL wasOpen = [NSRunningApplication runningApplicationsWithBundleIdentifier:settings].count > 0;
     NSRunningApplication *before = NSWorkspace.sharedWorkspace.frontmostApplication;

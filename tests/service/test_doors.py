@@ -36,6 +36,7 @@ class Doors(Phone):
             ("/qr.svg", None),
             ("/api/do", {"args": ["stop"]}),
             ("/api/stream", {"url": "http://x"}),
+            ("/api/page", {"url": "http://x"}),
         ):
             self.assertEqual(self.ask(path, body, X_TV="1")[0], 403, path)
             self.assertEqual(self.ask(path, body, X_TV="1", X_Key="wrong")[0], 403, path)
@@ -59,7 +60,7 @@ class Doors(Phone):
         self.assertEqual(self.ask("/api/state", **phone)[0], 200)
         for path in ("/api/bridge", "/api/bridge?own=1"):
             self.assertEqual(self.ask(path, **phone)[0], 403, path)
-        for path in ("/api/bridge", "/api/stream", "/api/inspect", "/mcp"):
+        for path in ("/api/bridge", "/api/page", "/api/stream", "/api/inspect", "/mcp"):
             self.assertEqual(self.ask(path, {}, **phone)[0], 403, path)
 
     def test_devices_are_let_in_one_by_one(self):

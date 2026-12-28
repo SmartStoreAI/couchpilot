@@ -247,6 +247,16 @@
 #say span {
   flex: 1;
 }
+/* It names a place in Settings, and a tap goes there. */
+#say.leads {
+  cursor: pointer;
+}
+#say.leads::after {
+  content: "Open";
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #ask:not([hidden]) ~ #say {
   bottom: calc(var(--bar) + var(--low) + 122px);
 }

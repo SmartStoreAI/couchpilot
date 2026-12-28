@@ -30,6 +30,7 @@ class Site(unittest.TestCase):
         "/key": b"k" * 16,
         "/page": b"<!doctype html><p>hi",
         "/drm.m3u8": b'#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://x",KEYFORMAT="com.apple.streamingkeydelivery"\n#EXTINF:1,\na.ts\n',
+        "/locked.m3u8": b"#EXTM3U\n#EXTINF:4,\nlocked.ts\n#EXT-X-ENDLIST\n",
         "/live.m3u8": b'#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:4,\na.m4s\n',
     }
 
@@ -43,6 +44,13 @@ class Site(unittest.TestCase):
 
         class Site(BaseHTTPRequestHandler):
             def do_GET(self):
+                if self.path == "/locked.ts":
+                    said = b'{"error":"Bot detected"}'
+                    self.send_response(403)
+                    self.send_header("Content-Length", str(len(said)))
+                    self.end_headers()
+                    self.wfile.write(said)
+                    return None
                 body = cls.PAGES.get(self.path.split("?")[0])
                 if body is None or "sid=7" not in (self.headers.get("Cookie") or ""):
                     return self.send_error(404 if body is None else 403)
@@ -95,6 +103,19 @@ class Inspect(Site):
             with self.assertRaises(refusals.Refusal) as c:
                 look(path, headers)
             self.assertEqual(c.exception.code, code, path)
+        with self.assertRaises(refusals.Refusal) as c:
+            look("/locked.m3u8")
+        self.assertIn("only its own player", c.exception.message)
+        asked = [
+            {"url": self.url + p, "headers": h}
+            for p, h in (
+                ("/locked.m3u8", self.headers),
+                ("/v/master.m3u8", {}),
+                ("/gone.m3u8", self.headers),
+            )
+        ]
+        found = streams.inspect_all(asked)["items"]
+        self.assertEqual([s["refused"] for s in found], [True, True, False])
 
 
 class Relayed(Site):

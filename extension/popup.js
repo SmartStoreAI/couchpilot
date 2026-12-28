@@ -26,7 +26,10 @@ async function api(path, body) {
     throw new Error("CouchPilot isn't running on your Mac.");
   }
   const j = await r.json();
-  if (j.error) throw new Error([j.error.message, j.error.hint].filter(Boolean).join(". "));
+  if (j.error) {
+    const said = [j.error.message, j.error.hint].filter(Boolean).join(". ");
+    throw Object.assign(new Error(said), { code: j.error.code });
+  }
   return j;
 }
 const PLAY =
@@ -149,6 +152,16 @@ const main = (text, go) => {
   $("found").append(b);
 };
 
+// For a video whose address is not to be had, the Mac opens the page itself and plays it for the TV.
+const byPage = () => api("/api/page", { url: tab.url, title: tab.title, at: video?.at });
+const playPage = () => main("Play on TV", byPage);
+const REFUSED = ["site_unreachable", "own_player", "not_a_video", "tv_rejected"];
+
+// CouchPilot was updated, and Chrome still runs the extension from before.
+const fresh = await fetch(chrome.runtime.getURL("manifest.json")).then(r => r.json());
+const busy = Object.keys((await chrome.storage.session.get("mine")).mine || {}).length; // a video may come from here
+if (fresh.version !== chrome.runtime.getManifest().version && !busy) chrome.runtime.reload();
+
 const want = new URLSearchParams(location.search).get("tab"); // the tests open this page as a tab
 const tab = want
   ? await chrome.tabs.get(+want)
@@ -175,11 +188,10 @@ if (APPS.test(host) && (!/amazon/.test(host) || tab.url.includes("/video/"))) {
     main("Open on TV", () => api("/api/send", { url: tab.url, at: video?.at }));
   } else say("Open a video or title first.");
 } else if (!streams.length) {
-  say(
-    video
-      ? "No stream detected yet. Reload the page, start the video, and click CouchPilot TV again."
-      : "No video found. Start playing the video first, then try again.",
-  );
+  if (video) {
+    say("");
+    playPage();
+  } else say("No video found. Start playing the video first, then try again.");
 } else
   try {
     const looked = (await api("/api/inspect", { streams })).items.map((x, i) => ({
@@ -202,19 +214,26 @@ if (APPS.test(host) && (!/amazon/.test(host) || tab.url.includes("/video/"))) {
       [s.live ? "Live" : s.duration ? clock(s.duration) : "", s.height ? s.height + "p" : ""]
         .filter(Boolean)
         .join(" · ");
-    const play = s => async () =>
+    const play = (s, main) => () =>
       api("/api/stream", {
         url: s.url,
         headers: s.headers,
         title: tab.title,
         page: tab.url,
         at: s.live ? 0 : video?.at,
+      }).catch(e => {
+        if (!main || !video?.length || !REFUSED.includes(e.code)) throw e;
+        return byPage();
       });
-    if (!good.length) say([looked[0].error, looked[0].hint].filter(Boolean).join(". "), true);
+    if (!good.length && video) {
+      say("");
+      playPage();
+    } else if (!good.length)
+      say([looked[0].error, looked[0].hint].filter(Boolean).join(". "), true);
     else {
       say("");
       $("about").textContent = [host, about(good[0])].filter(Boolean).join(" · ");
-      main("Play on TV", play(good[0]));
+      main("Play on TV", play(good[0], true));
       if (good.length > 1) {
         const p = document.createElement("p");
         p.className = "small";

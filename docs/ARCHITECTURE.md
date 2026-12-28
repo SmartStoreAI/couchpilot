@@ -53,6 +53,7 @@ Errors raise a `Refusal` with a code, a message and a next step. The shell, the 
 2. The AI calls a tool through `/mcp` (`agent/mcp.py`). `agent/toolbox.py` runs it.
 3. For websites, `playback.py` requests the page. `browser/bridge.py` uses the built-in browser (`mac/browser.m`, hidden WebKit), or the Chrome extension if the site is signed in only there. `browser/hands.py` starts the player.
 4. The keeper relays the stream with the headers the site expects (`cast/relay.py`).
+5. Some sites give their video only to their own player. Then the page plays in Chrome, `browser/showing.py` takes the picture and sound of its player and cuts them into pieces, and the keeper relays those.
 
 ## Folders
 

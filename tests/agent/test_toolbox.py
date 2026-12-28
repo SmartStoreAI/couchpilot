@@ -6,8 +6,12 @@ import threading
 from unittest import mock
 
 from couchpilot import couch, refusals
+from couchpilot.agent import tools
+from couchpilot.browser import sites
 from couchpilot.cast import player, stand_in
 from couchpilot.catalogue import titles
+from couchpilot.sending import mirror
+from couchpilot.service import this_mac
 from tests.support import LivingRoom, make_films
 
 setUpModule = make_films
@@ -59,6 +63,44 @@ class Tools(LivingRoom):
         threading.Thread(target=stop, daemon=True).start()
         self.assertIn("Canceled", self.call("press", keys=["ok"])[1])
         self.assertEqual(sent, [])
+
+    def test_every_tool_he_is_told_of_is_there(self):
+        self.assertEqual({t["name"] for t in tools.TOOLS}, set(self.couch.tools.by_name))
+
+    def test_the_macs_screen_is_shown_only_after_a_yes(self):
+        done, page = [], "https://shows.example/one"
+        for said, yes in (("They said no", False), ("on TV", True)):
+            with (
+                mock.patch.object(self.couch, "confirm", lambda label, yes=yes: yes),
+                mock.patch.object(mirror, "screen", lambda want: done.append(want) or "on TV"),
+                mock.patch.object(this_mac, "open_page", done.append),
+            ):
+                self.assertIn(said, self.call("mirror", on=True, url=page)[1])
+                self.assertEqual(done, [page, "on"] if yes else [])
+                self.assertTrue(self.call("mirror", on=True, url="https://else.example/")[0])
+                self.assertEqual(done, [page, "on"] if yes else [])
+
+    def test_a_yes_adds_the_site_and_he_goes_on(self):
+        for yes in (False, True):
+            with mock.patch.object(self.couch, "confirm", lambda label, yes=yes: yes):
+                failed, said = self.call("propose_site", url="https://new.example/a/1")
+            self.assertEqual(
+                (failed, bool(sites.saved_site("https://new.example/"))), (not yes, yes), said
+            )
+
+    def test_a_sign_in_is_offered_and_then_he_goes_on(self):
+        page, tries, windows = "https://shows.example/one", [], []
+
+        def work():
+            tries.append(1)
+            if len(tries) == 1:
+                raise refusals.Refusal("signed_out", "shows.example wants a sign-in")
+            return "on"
+
+        self.couch.bridge.wait_for_person = lambda host, wait, **_: windows.append(host) or True
+        with mock.patch.object(self.couch, "confirm", lambda label: True):
+            self.assertEqual(self.couch.playback.past_check(page, work), "on")
+        self.assertEqual(windows, ["shows.example"])
 
     def test_loud_only_when_they_say_the_number(self):
         done = []

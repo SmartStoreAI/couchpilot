@@ -44,7 +44,7 @@ SAFE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-
 # With the covers of the picks, all that a guest of Movie Night can reach.
 # For programs on this Mac alone, never for a phone that was let in: the browsers' work, which can carry a sign-in
 # from one to the other, and Spudnik's own tools.
-WITH_THE_KEY = {"/api/bridge", "/api/inspect", "/api/stream", "/mcp"}
+WITH_THE_KEY = {"/api/bridge", "/api/inspect", "/api/page", "/api/stream", "/mcp"}
 GUESTS = ("/api/party", "/party", "/icon.png")
 
 

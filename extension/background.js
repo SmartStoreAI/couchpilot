@@ -156,6 +156,11 @@ const moves = {
   },
   async run(job) {
     await ours(job);
+    // Still in use, so not one that a restart left behind.
+    if (Date.now() - (await mine())[job.tab] > 60000)
+      await keep(m => {
+        m[job.tab] = Date.now();
+      });
     const target = { tabId: job.tab, allFrames: !!job.all };
     await chrome.scripting.executeScript({ target, files: ["hands.js"] });
     const r = await chrome.scripting.executeScript({
@@ -287,10 +292,19 @@ const moves = {
   },
 };
 
+// CouchPilot was updated: its new extension is in the folder already, and Chrome only has to read it.
+async function renew() {
+  const there = await fetch(chrome.runtime.getURL("manifest.json"))
+    .then(r => r.json())
+    .catch(() => null);
+  const newer = there && there.version !== chrome.runtime.getManifest().version;
+  if (newer && !Object.keys(await mine()).length) chrome.runtime.reload();
+}
 let listening = false;
 async function listen() {
   for (const [id, since] of Object.entries(await mine()))
     if (id !== "front" && Date.now() - since > 180000) chrome.tabs.remove(+id).catch(() => {}); // left behind by a restart
+  await renew();
   if (listening) return;
   listening = true;
   for (;;) {

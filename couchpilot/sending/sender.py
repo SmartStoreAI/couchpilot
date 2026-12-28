@@ -4,8 +4,8 @@
 
 A video goes as the video itself, a streaming title to that service's own app, pictures and pages one by one, turned
 from the phone. For anything else the whole screen is shown, by macOS's own Screen Mirroring; asked again, that stops.
-Only a person can start this: the couch agent and other people's agents have no tool for it, since it reads whatever is
-on the screen.
+Only a person can start this, since it reads whatever is on the screen: other people's agents have no tool for it, and
+the couch agent can only ask to show the whole screen, which waits for a Yes on the phone.
 """
 
 import re

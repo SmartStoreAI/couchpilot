@@ -191,6 +191,19 @@ function page(key) {
   pane.scrollTop = key ? 0 : was;
 }
 $("up").onclick = () => page();
+// "Settings → Websites" in a message is also the way there.
+function settingsNamed(text) {
+  const said = text?.match(/Settings (?:→|>) (.+)/)?.[1] || "",
+    name = MENU.flatMap(([, rows]) => rows.map(r => r[1])).find(n => said.startsWith(n));
+  return name && [text, name];
+}
+function openSettings(name) {
+  tab("setup");
+  page();
+  [...$("menu").querySelectorAll("button.item")]
+    .find(b => b.querySelector("span")?.textContent === name)
+    .click();
+}
 stand("privacy", "Nothing Collected");
 function row(text, button, press, small) {
   const li = el("li"),

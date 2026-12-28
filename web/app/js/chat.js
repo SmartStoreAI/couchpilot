@@ -13,11 +13,12 @@ const DOING = {
   browse: "Browsing the site…",
   human: "Waiting for you. Tick the box in the window on your Mac…",
   site_note: "Saving a note…",
+  mirror: "Showing your Mac's screen…",
   play: "Starting on TV…",
   open_app: "Opening on TV…",
   press: "Navigating the TV…",
   suggest: "Finding recommendations…",
-  propose_site: "Suggesting a site…",
+  propose_site: "Asking about a site…",
   history: "Checking watch history…",
   remember: "Saving preference…",
   sleep_timer: "Setting sleep timer…",
@@ -25,7 +26,9 @@ const DOING = {
 };
 function inline(to, text) {
   // bold and links to https only; everything else stays plain text
-  for (const part of text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https:\/\/[^\s)]+\))/)) {
+  for (const part of text.split(
+    /(\*\*[^*]+\*\*|\[[^\]]+\]\(https:\/\/[^\s)]+\)|Settings (?:→|>) [A-Z][\w ]+)/,
+  )) {
     const link = part.match(/^\[([^\]]+)\]\((https:.+)\)$/);
     if (/^\*\*.+\*\*$/.test(part)) to.append(el("b", "", part.slice(2, -2)));
     else if (link) {
@@ -34,6 +37,11 @@ function inline(to, text) {
       a.target = "_blank";
       a.rel = "noreferrer";
       to.append(a);
+    } else if (settingsNamed(part)) {
+      const [, name] = settingsNamed(part),
+        b = el("button", "to", "Settings → " + name);
+      b.onclick = () => openSettings(name);
+      to.append(b, part.slice(part.indexOf(name) + name.length));
     } else to.append(part.replace(/\*([^*\n]+)\*/g, "$1"));
   }
 }
@@ -109,18 +117,6 @@ function draft(m, last) {
       }),
     );
     box.append(g);
-  }
-  if (m.site) {
-    const b = el("button", "pill ink", `Add ${m.site} to Websites`);
-    b.style.marginTop = "8px";
-    b.onclick = async () => {
-      if (await act("/api/sites", { add: m.site })) {
-        b.textContent = "Added";
-        b.disabled = true;
-        places();
-      }
-    };
-    box.append(b);
   }
   if (m.confirm) {
     const d = el("div", "line"),

@@ -62,6 +62,29 @@ def first_quality(master: Playlist) -> str:
     raise ValueError("a master playlist that leads nowhere")
 
 
+def only_its_own_player(playlist: str, text: str, headers: dict, site: str | None) -> None:
+    """Refuses when the site gives out the list of a video's pieces but not the pieces: some sign every request in
+    their own player and turn everybody else away. That is their lock, and it is left alone."""
+    first = next(iter(lines_in(text)), None)
+    if not first:
+        return
+    for span in ("bytes=0-1023", None):  # some refuse only to give a part
+        try:
+            with net.fetch(urljoin(playlist, first), headers, site, span, timeout=6) as piece:
+                piece.read(1)
+                return
+        except urllib.error.HTTPError as e:
+            if e.code not in (401, 403):
+                return
+            no = e
+        except OSError:
+            return  # a stumble: the relay asks again
+    hint = "Ask Spudnik to put the page on, or press the CouchPilot TV button on it in Chrome."
+    raise Refusal(
+        "own_player", "This site lets only its own player have the video", hint, HELP
+    ) from no
+
+
 def inspect_stream(url: str, headers: dict) -> dict:
     """What a web address holds. Raises a refusal when the TV could not play it."""
     site = urlsplit(url).hostname
@@ -91,6 +114,7 @@ def inspect_stream(url: str, headers: dict) -> dict:
             "Use the site's built-in Cast button or its TV app instead.",
             HELP,
         )
+    only_its_own_player(first_quality(top) if parts else url, text, headers, site)
     live = "#EXT-X-ENDLIST" not in text and "PLAYLIST-TYPE:VOD" not in text
     length = sum(float(x) for x in re.findall(r"#EXTINF:([\d.]+)", text))
     heights = [int(x) for x in re.findall(r"RESOLUTION=\d+x(\d+)", heads)]
@@ -125,7 +149,9 @@ def inspect_all(streams: list[dict]) -> dict:
         try:
             return {**inspect_stream(s["url"], s.get("headers") or {}), "url": s["url"]}
         except Refusal as r:
-            return {"url": s.get("url"), "error": r.message, "hint": r.hint}
+            # The page's player has it at this moment, so a No to us is about who asks.
+            ours = getattr(r.__cause__, "code", None) in (401, 403)
+            return {"url": s.get("url"), "error": r.message, "hint": r.hint, "refused": ours}
         except Exception as e:
             return {"url": s.get("url"), "error": type(e).__name__}
 

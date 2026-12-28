@@ -28,7 +28,7 @@ def state(app: App, request: Request) -> Any:
     if broke and time.time() - broke["when"] > BROKEN:
         broke = None
     return {
-        "tv": on_tv(tv) if tv else None,
+        "tv": on_tv(app, tv) if tv else None,
         "name": settings.env("TV_NAME"),
         "asks": couch.questions.for_the_front(),
         "on_mac": couch.on_mac,
@@ -54,10 +54,11 @@ def still(app: App, request: Request) -> Reply:
     return Reply(frame, kind="image/jpeg") if frame else Reply(code=404)
 
 
-def on_tv(tv: Any) -> dict:
+def on_tv(app: App, tv: Any) -> dict:
     now = player.view(tv)
     after = next_page(now["page"]) if now["page"] else None
-    more = bool(now["file"] or (after and saved_site(after)))
+    listed = app.couch.playback.keeps_to_itself(now["page"])  # then the page has a list
+    more = bool(now["file"] or listed or (after and saved_site(after)))
     return {**now, "muted": tv.muted(), "next": more}
 
 

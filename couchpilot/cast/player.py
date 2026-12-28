@@ -110,7 +110,7 @@ def prepare(what: Path | str, opts: dict, stream: Stream | None = None) -> Sourc
             "headers": headers,
             "page": place,
             "title": stream.get("title") or urlsplit(what).hostname,
-            **streams.inspect_stream(what, headers),
+            **(stream.get("found") or streams.inspect_stream(what, headers)),
         }
         src["duration"] = src["duration"] or stream.get("duration")
     src["at"] = opts.get("at", left.get(place, {}).get("position", 0))

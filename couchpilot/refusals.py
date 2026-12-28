@@ -17,6 +17,7 @@ EXITS = {
     "invalid_value": 2,
     "extra_argument": 2,
     "not_a_video": 2,
+    "own_player": 2,
     "not_found": 3,
     "nothing_playing": 5,
     "no_subtitles": 5,

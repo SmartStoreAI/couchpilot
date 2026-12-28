@@ -11,6 +11,7 @@ Last updated: December 27, 2026
 - Settings and saved websites
 - Paired devices
 - Media server sign-ins
+- For sites that play only in their own player: up to 15 minutes of the video, deleted when it leaves the TV
 
 Location: `~/.local/state/tv`. Speech recognition runs on your Mac. Audio is never uploaded.
 

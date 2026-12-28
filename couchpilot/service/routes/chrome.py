@@ -5,8 +5,9 @@
 import base64
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
-from ...browser.sites import saved_site, set_signed_in
+from ...browser.sites import add_site, remove_site, saved_site, set_signed_in
 from ...cast import player
 from ...refusals import Refusal
 from ...words import UNSAFE
@@ -65,6 +66,25 @@ def touch_check(app: App, request: Request) -> Any:
 def inspect(app: App, request: Request) -> Any:
     """What the streams on a page are, so that the button can offer the right one."""
     return app.couch.playback.inspect(request.said.get("streams") or [])
+
+
+@post("/api/page")
+def play_page(app: App, request: Request) -> Any:
+    """Play on TV was pressed on a page whose video Chrome sees no address of."""
+    said = request.said
+    url, at = str(said.get("url") or ""), said.get("at")
+    new = not saved_site(url)
+    if new:
+        add_site(url)  # it is the person's own press, on a page they have open
+    at = at if isinstance(at, (int, float)) else None
+    host = urlsplit(url).hostname or ""
+    try:
+        done = app.couch.playback.play_seen(url, said.get("title"), at)
+    except Refusal:
+        if new:  # nothing came of it, so nothing is kept
+            remove_site(host.removeprefix("www."))
+        raise
+    return {**done, "said": f"Playing on TV. {host} is now in your websites."} if new else done
 
 
 @post("/api/stream")

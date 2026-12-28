@@ -20,7 +20,7 @@ def sites() -> list[dict]:
 
 
 def add_site(typed: str) -> None:
-    """Only the page's own button calls this. The agent can propose a site, never add one."""
+    """Only for the person's own press: a button, or a Yes to Spudnik's question. He never adds one by himself."""
     try:
         u = urlsplit(typed if "://" in typed else "https://" + typed)
         port = f":{u.port}" if u.port else ""

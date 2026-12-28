@@ -52,7 +52,7 @@ globalThis.couchHands = (() => {
   const buttons = () =>
     [
       ...document.querySelectorAll(
-        'button,[role=button],[role=tab],[role=option],[onclick],li[class*="server" i],[class*="server" i] a,[class*="episode" i] a',
+        'button,[role=button],[role=tab],[role=option],[onclick],li[class*="server" i],[class*="server" i] a,[class*="episode" i] a,a[href="#"],a[href^="javascript:" i]',
       ),
     ]
       .filter(seen)
@@ -64,7 +64,108 @@ globalThis.couchHands = (() => {
       .filter((e, i, all) => all.indexOf(e) === i)
       .map(e => [e, tidy(e.innerText || e.getAttribute("aria-label") || e.title)])
       .filter(([e, t]) => t && t.length <= 40 && safe(e));
+  // The one that is being taken, for as long as it is there; else the longest.
+  const film = () =>
+    (globalThis.couchFilm?.isConnected &&
+      globalThis.couchFilm.duration > 0 &&
+      globalThis.couchFilm) ||
+    [...document.querySelectorAll("video")]
+      .filter(v => v.duration > 0 && isFinite(v.duration))
+      .sort((a, b) => b.duration - a.duration || size(b) - size(a))[0];
+  const AT_ONCE = 600000; // bytes of a tape handed over in one go
   return {
+    // This frame's film, once its player has it: how long it is, and how sharp.
+    film() {
+      const v = film(),
+        extension = chrome.runtime.getManifest().version;
+      globalThis.couchFrame ??= Math.random().toString(36).slice(2);
+      const about = v && { d: v.duration, w: v.videoWidth, h: v.videoHeight, size: size(v) };
+      return about ? { ...about, frame: globalThis.couchFrame, extension } : null;
+    },
+    // Plays the film from a moment on, silently, and keeps what its player shows until it is taken. It stops `short` of
+    // the end, since many pages go on to the next episode there.
+    async record(frame, at, short) {
+      const v = film();
+      if (!v || frame !== globalThis.couchFrame) return null;
+      globalThis.couchTape?.stop();
+      globalThis.couchFilm = v;
+      v.muted = true;
+      v.playbackRate = 1;
+      v.pause();
+      if (Math.abs(v.currentTime - at) > 0.05) {
+        const there = new Promise(ok => v.addEventListener("seeked", ok, { once: true }));
+        v.currentTime = at;
+        await Promise.race([there, new Promise(ok => setTimeout(ok, 10000))]);
+      }
+      const tape = { left: [], broken: false, ended: false, waits: false },
+        rec = new MediaRecorder(v.captureStream(), {
+          mimeType: 'video/mp4;codecs="avc1.640028,mp4a.40.2"',
+          videoBitsPerSecond: 9e6,
+          audioBitsPerSecond: 192000,
+          videoKeyFrameIntervalDuration: 1000,
+        });
+      let inTurn = Promise.resolve();
+      const listen = (what, then) => {
+        v.addEventListener(what, then);
+        return () => v.removeEventListener(what, then);
+      };
+      const enough = () => {
+        if (v.currentTime < v.duration - short && !v.ended) return;
+        deaf.forEach(f => f());
+        v.pause();
+        if (rec.state !== "inactive") rec.stop();
+      };
+      // While the player waits for its site nothing is taken, so that a moment keeps its place.
+      const deaf = [
+        listen("waiting", () => rec.state === "recording" && rec.pause()),
+        listen("playing", () => rec.state === "paused" && rec.resume()),
+        listen("pause", () => !tape.waits && !v.ended && v.play().catch(() => {})),
+        listen("timeupdate", enough),
+        listen("ended", enough),
+      ];
+      rec.ondataavailable = e => {
+        inTurn = inTurn.then(async () => {
+          if (e.data.size) tape.left.push(new Uint8Array(await e.data.arrayBuffer()));
+        });
+      };
+      rec.onerror = () => (tape.broken = true);
+      rec.onstop = () => (inTurn = inTurn.then(() => (tape.ended = true)));
+      tape.stop = () => {
+        deaf.forEach(f => f());
+        rec.onstop = rec.onerror = rec.ondataavailable = null;
+        if (rec.state !== "inactive") rec.stop();
+      };
+      // Far enough ahead of the TV: the film stands still until the TV has caught up.
+      tape.wait = on => {
+        if (on === tape.waits || rec.state === "inactive") return;
+        tape.waits = on;
+        if (on) {
+          rec.pause();
+          v.pause();
+        } else v.play().catch(() => {}); // and `playing` goes on taking
+      };
+      globalThis.couchTape = tape;
+      rec.start(500);
+      await v.play();
+      return { at: v.currentTime };
+    },
+    take(frame, wait) {
+      const tape = globalThis.couchTape;
+      if (!tape || frame !== globalThis.couchFrame) return null;
+      tape.wait(wait);
+      const now = [];
+      for (let room = AT_ONCE; room > 0 && tape.left.length; ) {
+        const first = tape.left[0];
+        now.push(first.subarray(0, room));
+        if (first.length > room) tape.left[0] = first.subarray(room);
+        else tape.left.shift();
+        room -= first.length;
+      }
+      const all = new Uint8Array(now.reduce((n, p) => n + p.length, 0));
+      now.reduce((n, p) => (all.set(p, n), n + p.length), 0);
+      const { broken, ended } = tape;
+      return { data: all.toBase64(), more: tape.left.length > 0, broken, ended };
+    },
     read(find) {
       const links = [],
         had = new Set();

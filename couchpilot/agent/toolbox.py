@@ -17,12 +17,14 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from .. import doctor, journal, store
-from ..browser.sites import saved_site, set_note
+from ..browser.sites import add_site, saved_site, set_note
 from ..catalogue import titles
 from ..control.apps import APPS, open_command, search_command, view_command, youtube
 from ..control.picture import NAMES
 from ..libraries import connected
 from ..refusals import Refusal
+from ..sending import mirror
+from ..service import this_mac
 from ..videos import files, subtitles
 from ..words import UNSAFE, clock, complain, plain
 from . import senses
@@ -41,6 +43,9 @@ CARD = ("title", "why", "about", "where", "url", "file", "app", "video")
 STOP = ("title", "about", "video", "url", "file")  # one stop of a lineup
 
 
+SOFT = 480  # lines; below this a picture looks blurred on a TV
+
+
 class Toolbox:
     def __init__(self, couch):
         self.couch = couch
@@ -53,6 +58,7 @@ class Toolbox:
             "library": self.library,
             "browse": self.browse,
             "site_note": self.site_note,
+            "mirror": self.mirror,
             "play": self.play,
             "open_app": self.open_app,
             "press": self.press,
@@ -234,7 +240,15 @@ class Toolbox:
     ) -> str:
         self.ask_to_replace(title)
         done = self.couch.playback.start(title, url, file, at, choose=choose)
-        return self.couch.context(done["tv"]) + ". Now on the TV."
+        showing = self.couch.playback.showing
+        soft = showing and showing.url == done["tv"].get("page") and 0 < showing.sharp < SOFT
+        about = (
+            f" Tell them it is only {showing.sharp}p: some sites give a browser with an ad blocker less. Turning the "
+            "blocker off for this site in Chrome, and starting it again, may make it sharper."
+            if soft
+            else ""
+        )
+        return self.couch.context(done["tv"]) + ". Now on the TV." + about
 
     def sleep_timer(self, minutes: float) -> str:
         self.couch.timer.set(minutes)
@@ -278,6 +292,21 @@ class Toolbox:
         address = quote(str(page.get("url")), safe=":/?&=%#")
         return f'<page url="{address}">\n{inside}\n</page>'
 
+    def mirror(self, on: bool, url: str | None = None) -> str:
+        if not on:
+            return mirror.screen("off")
+        if url:
+            self.couch.playback.allowed(url)
+        self.couch.must_agree("Show your Mac's whole screen on the TV?")
+        if url:
+            this_mac.open_page(url)
+        said = mirror.screen("on")
+        return (
+            f"{said} The page is open in their browser on the Mac; they start it there."
+            if url
+            else said
+        )
+
     def history(self) -> str:
         rows = [
             f"{h['when'][:16].replace('T', ' ')}  {h['title']}  {h['from']}"
@@ -302,8 +331,11 @@ class Toolbox:
         if saved_site(url):
             return "It is saved already."
         host = urlsplit(url if "://" in url else "https://" + url).hostname
-        self.couch.show(site=host)
-        return "The person now sees an Add button."
+        if not host:
+            raise Refusal("invalid_value", "Invalid website URL")
+        self.couch.must_agree(f"Add {host} to your websites?")
+        add_site(url)
+        return "Added. Go on with what they asked."
 
     # --- the TV's own apps ---
     def open_app(self, app: str, query: str | None = None, url: str | None = None) -> Blocks:
