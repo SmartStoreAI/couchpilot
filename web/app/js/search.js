@@ -33,7 +33,9 @@ function files() {
         tab("remote"); // where it can be seen starting
         run("play", "--", v.file);
       };
-      li.append(b);
+      li.append(
+        addable(b, v.name, () => addThis({ file: v.file, title: v.name, length: v.duration })),
+      );
       return li;
     }),
   );
@@ -111,6 +113,20 @@ const poster = (t, small, go) => {
   b.onclick = go;
   return b;
 };
+// Something in a library: its series start where they are at, so they have no title of their own here.
+const inLibrary = (i, small) =>
+  addable(
+    poster(i, small, () => putOn(i)),
+    i.title,
+    () =>
+      addThis({
+        url: i.ref,
+        title: i.title,
+        about: i.about,
+        art: i.art,
+        series: i.kind === "series" || i.kind === "show",
+      }),
+  );
 const putOn = i =>
   act(
     "/api/open",
@@ -140,27 +156,85 @@ async function rows() {
     lib = x =>
       reel(
         x.name,
-        x.items.map(i => poster(i, [i.about], () => putOn(i))),
+        x.items.map(i => inLibrary(i, [i.about])),
       );
   const show = m =>
-    poster(m, [m.where.join(", ") || m.about], () =>
-      ask(
-        `Put on ${plain(m.title)} (${plain(m.about)}). Look in my libraries, on my sites and the services I have; start where I left off, or at the first episode.`,
+    addable(
+      poster(m, [m.where.join(", ") || m.about], () =>
+        ask(
+          `Put on ${plain(m.title)} (${plain(m.about)}). Look in my libraries, on my sites and the services I have; start where I left off, or at the first episode.`,
+        ),
       ),
+      m.title,
+      askToAdd(m.title, m.about),
     );
+  const keptPlace = () => {
+    const box = el("div", "reel tight");
+    box.id = "keptreel";
+    return [el("h2", "", "Playlists"), box];
+  };
   $("rows").replaceChildren(
+    ...keptPlace(),
     ...reel(
       "Continue Watching",
-      r.on.map(i => {
-        const b = poster(i, [i.position ? "From " + clock(i.position) : i.about], () => putOn(i));
-        return b;
-      }),
+      r.on.map(i => inLibrary(i, [i.position ? "From " + clock(i.position) : i.about])),
     ),
     ...own.flatMap(lib),
     ...r.anime.flatMap(x => reel(x.name, x.items.map(show))),
     ...old.flatMap(lib),
   );
+  fetchLine();
   if (r.trouble.length) $("rows").prepend(el("p", "t13 t2", r.trouble.join(". ")));
+}
+// Every saved website at once. That takes some seconds, so it waits until one has stopped typing.
+let onSitesSoon;
+function onSites(q, mine) {
+  clearTimeout(onSitesSoon);
+  for (const id of ["onsitesh", "onsitessay", "onsites"]) $(id).hidden = true;
+  if (q.length < 3) return;
+  onSitesSoon = setTimeout(async () => {
+    $("onsitesh").hidden = $("onsitessay").hidden = false;
+    $("onsitessay").textContent = "Searching all of your websites…";
+    let r;
+    try {
+      r = await api("/api/search/sites?q=" + encodeURIComponent(q));
+    } catch (e) {
+      if (mine === asked) $("onsitessay").textContent = e.message;
+      return;
+    }
+    if (mine !== asked) return;
+    $("onsitesh").hidden = !r.sites;
+    const missed =
+        r.missed
+          .map(m => m.host)
+          .slice(0, 4)
+          .join(", ") + (r.missed.length > 4 ? ` and ${r.missed.length - 4} more` : ""),
+      told = [
+        r.found.length ? "" : `Not found on ${r.sites - r.missed.length} of ${r.sites} websites.`,
+        r.missed.length ? `Couldn't search ${missed}.` : "",
+      ];
+    $("onsitessay").textContent = told.filter(Boolean).join(" ");
+    $("onsitessay").hidden = !r.sites || !$("onsitessay").textContent;
+    $("onsites").hidden = !r.found.length;
+    $("onsites").replaceChildren(
+      ...r.found.map(f => {
+        const li = el("li"),
+          b = el("button", "item"),
+          s = el("span");
+        s.append(
+          el("b", "", f.title),
+          el("span", "t13 t2", f.from + (f.maybe ? " · maybe, under another name" : "")),
+        );
+        b.append(s);
+        b.onclick = () =>
+          ask(
+            `Put on ${plain(f.title)}. If it is a series, start where I left off, or at the first episode. Its page: ${f.url}`,
+          );
+        li.append(addable(b, f.title, askToAdd(f.title, "its page: " + f.url)));
+        return li;
+      }),
+    );
+  }, 1100);
 }
 function find() {
   const q = $("find").value.trim(),
@@ -169,6 +243,7 @@ function find() {
   $("results").hidden = !q;
   $("rows").hidden = !!q;
   clearTimeout(pause);
+  onSites(q, mine);
   if (!q) return;
   ways(q);
   pause = setTimeout(async () => {
@@ -180,9 +255,7 @@ function find() {
     }
     if (mine !== asked) return;
     $("mineh").hidden = !r.mine.length;
-    $("mine").replaceChildren(
-      ...r.mine.slice(0, 12).map(i => poster(i, [i.about, i.from], () => putOn(i))),
-    );
+    $("mine").replaceChildren(...r.mine.slice(0, 12).map(i => inLibrary(i, [i.about, i.from])));
     $("titlesh").hidden = !r.titles.length;
     $("titles").replaceChildren(
       ...r.titles.slice(0, 9).map(t => {
@@ -194,7 +267,7 @@ function find() {
           ask(
             `Play ${plain(t.title)} (${plain(t.about)}) on the TV. Look on my sites and the services I have; if it is a series, start where I left off, or at the first episode.`,
           );
-        return b;
+        return addable(b, t.title, askToAdd(t.title, t.about));
       }),
     );
   }, 260);

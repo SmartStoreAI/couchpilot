@@ -11,6 +11,7 @@ import shutil
 import threading
 import time
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
@@ -23,12 +24,14 @@ from .cast.tv import Source, Stream
 from .libraries import connected
 from .libraries.common import is_ref
 from .refusals import Refusal
+from .videos.episodes import next_episode
 from .words import UNSAFE, complain
 
 T = TypeVar("T")
 
 GOOD_FOR = 6 * 3600  # seconds a found stream is tried again without asking the page
 STREAMS_KEPT = 40
+REST = 60  # episodes that "the rest of this show" adds at most
 AHEAD = 3  # episodes looked up before they are wanted
 SIGNING_IN = 240  # seconds a person gets for it
 WARM = 100  # seconds before its start that the next one's keeper may be started
@@ -319,6 +322,14 @@ class Playback:
 
     def next_linked(self, page: str) -> str | None:
         """The next episode by the page's own list, for sites whose addresses do not count up."""
+        episodes, now, _ = self.episodes(page)
+        after = episodes.get(now + 1) if now is not None else None
+        if after:
+            self.linked.add(after)
+        return after
+
+    def episodes(self, page: str) -> tuple[dict[int, str], int | None, str]:
+        """The show's episodes as the page lists them, by number; the number of this one; and the page's title."""
         with self.browsing:
             seen = self.read(page)
         folder_ = page.split("?")[0].rsplit("/", 1)[0] + "/"
@@ -330,10 +341,32 @@ class Playback:
         now = next((n for n, url in numbered.items() if url == page), None)
         if now is None and (m := EPISODE.search(seen["title"] or "")):
             now = int(m[1])
-        after = numbered.get(now + 1) if now is not None else None
-        if after:
-            self.linked.add(after)
-        return after
+        return numbered, now, seen["title"] or ""
+
+    def rest_of_show(self) -> list[dict]:
+        """The episodes after the one that is on, for the playlist."""
+        s = self.couch.state()
+        title, page = s["title"] or "", s["page"]
+        found: list[dict] = []
+        if s["file"]:
+            after = next_episode(Path(s["file"]))
+            while after and len(found) < REST:
+                found.append({"file": str(after), "title": after.stem})
+                after = next_episode(after)
+        elif page and is_ref(page):
+            before, ref = title, next_page(page)
+            while ref and len(found) < REST:
+                before = counted(before) or before
+                found.append({"url": ref, "title": before})
+                ref = next_page(ref)
+        elif page and saved_site(page):
+            episodes, now, _ = self.episodes(page)
+            later = [n for n in sorted(episodes) if now is not None and n > now][:REST]
+            found = [{"url": episodes[n], "title": numbered_title(title, now, n)} for n in later]
+        if not found:
+            hint = "Play an episode first. Its page has to list the others."
+            raise Refusal("not_found", "No more episodes found", hint)
+        return found
 
     def prepared(self, page: str | None) -> int:
         """How many of the next episodes can start without Chrome."""
@@ -405,6 +438,18 @@ class Playback:
         if (s["position"] or 0) < 45 or self.couch.chat.busy:
             return None
         return page if is_ref(page) or self.couch.bridge.answers(45) else None
+
+
+def numbered_title(title: str, now: int | None, n: int) -> str:
+    """The title of another episode: the same with its number changed, or with the number after it."""
+    named, count = re.subn(rf"(?<!\d)0*{now}(?!\d)", str(n), title, count=1)
+    return named if count else f"{title} – Episode {n}"
+
+
+def counted(title: str) -> str | None:
+    """The title one episode on, where its last number is the episode's."""
+    m = NUMBER.search(title)
+    return title[: m.start(1)] + str(int(m[1]) + 1) + title[m.end(1) :] if m else None
 
 
 def counted_up(title: str, page: str, after: str) -> str | None:

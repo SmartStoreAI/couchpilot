@@ -61,6 +61,7 @@ def run() -> None:
     loops = (
         couch.watcher.watch,
         couch.playback.look_ahead,
+        couch.finder.learn_ahead,
         couch.watcher.hold_ceiling,
         couch.chat.rest,
         link.keep,

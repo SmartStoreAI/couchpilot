@@ -11,6 +11,7 @@
 - **AI agent:** ask Spudnik for a movie, a scene or a setting.
 - **One app:** streaming apps, Plex, Jellyfin, your own videos and your websites.
 - **Cast from your Mac:** videos, photos, PDFs or your whole screen. Press Control-Option-T.
+- **Playlist:** videos from websites, YouTube, your libraries and your Mac in one list. Reorder, shuffle, repeat and save.
 - **Ad blocking:** on the websites Spudnik opens for you.
 - **Phone remote:** scan a QR code. No app to install.
 - **Live captions:** translated into your language.

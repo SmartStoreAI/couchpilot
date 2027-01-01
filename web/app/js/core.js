@@ -56,16 +56,18 @@ function say(t, stay) {
   clearTimeout(sayTimer);
   $("say").hidden = !t;
   $("say").firstElementChild.textContent = t || "";
-  $("say").classList.toggle("leads", !!settingsNamed(t));
+  $("say").classList.toggle("leads", !!settingsNamed(t) || /added to playlist$/i.test(t || ""));
   // Long enough to read it, and to walk to the Mac or the TV with what it says.
   if (t && !stay) sayTimer = setTimeout(say, Math.min(20000, Math.max(5000, t.length * 110)));
 }
 $("say").onclick = () => {
   const page = $("say").textContent.match(/https:\/\/\S+/);
-  const there = settingsNamed($("say").textContent);
+  const there = settingsNamed($("say").textContent),
+    toLine = /added to playlist$/i.test($("say").textContent);
   if (page) open(page[0], "_blank");
   say();
   if (there) openSettings(there[1]);
+  if (toLine) lineOpen();
 };
 const tick = () => navigator.vibrate?.(8);
 const still = () => matchMedia("(prefers-reduced-motion:reduce)").matches;

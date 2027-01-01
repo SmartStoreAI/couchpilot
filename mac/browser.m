@@ -11,6 +11,7 @@
 #import <WebKit/WebKit.h>
 
 typedef void (^Done)(NSDictionary *result, NSString *problem);
+enum { AT_ONCE = 4 }; // jobs it takes from the service at the same time
 static const NSTimeInterval LOADING = 16, LEFT = 180, MONTH = 30 * 86400;
 
 // Notes each video the page loads, with what its site expects to see beside the request. In a world of its own, so the
@@ -110,11 +111,13 @@ static void lock(void) {
         store = WKWebsiteDataStore.defaultDataStore;
     NSURLSessionConfiguration *c = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     c.timeoutIntervalForRequest = 60;
+    c.HTTPMaximumConnectionsPerHost = 2 * AT_ONCE;
     line = [NSURLSession sessionWithConfiguration:c];
-    [self listen];
+    for (int i = 0; i < AT_ONCE; i++)
+        [self listen];
 }
 
-// ---- the service: one job at a time ----
+// ---- the service: a few jobs at a time, so that one slow page holds up nobody ----
 - (void)ask:(NSDictionary *)body then:(void (^)(NSDictionary *answer))then {
     NSString *at = [NSString stringWithFormat:@"http://127.0.0.1:%@/api/bridge?own=1", where[@"port"]];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:at]];
@@ -350,7 +353,7 @@ static void lock(void) {
 }
 - (void)run:(NSDictionary *)job in:(Page *)p done:(Done)done {
     NSString *source = [job[@"script"]
-        stringByAppendingString:@"\nreturn JSON.stringify(couchHands[name](...args) ?? null)"];
+        stringByAppendingString:@"\nreturn JSON.stringify((await couchHands[name](...args)) ?? null)"];
     NSDictionary *given = @{@"name" : job[@"name"], @"args" : job[@"args"] ?: @[]};
     NSMutableArray *frames = [NSMutableArray arrayWithObject:NSNull.null], *results = [NSMutableArray new];
     if ([job[@"all"] boolValue])

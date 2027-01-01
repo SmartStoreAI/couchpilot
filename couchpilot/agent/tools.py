@@ -77,9 +77,9 @@ TOOLS = [
     tool(
         "find",
         (
-            "Look for a film or show by name in the owner's own libraries (Jellyfin, Plex), in "
-            "the free classics of the Internet Archive and among the files on the Mac. Look here "
-            "first: what they own needs no sign-in and no adverts."
+            "Look for a film or show by name everywhere they can play it for nothing: their own libraries (Jellyfin, "
+            "Plex), the Internet Archive, the files on the Mac, and ALL of their saved websites at once, however many. "
+            "Always the first step. It names the sites that have it, and those that could not be searched."
         ),
         ["words"],
         words=text("Part of the title, such as `alien`"),
@@ -217,16 +217,18 @@ TOOLS = [
     tool(
         "lineup",
         (
-            "Make them a channel: two to twenty things that play one after another. Use it for a "
-            "mood, a length of time or background for an evening. Check that every item exists "
-            "first."
+            "Their playlist: things that play one after another. Without `add` it makes a new one of two or more and "
+            "starts it: for a mood, a length of time or a whole evening. With `add` it puts them in the playlist they "
+            'have, `next` or at the `end`, and leaves what is on alone: for "add", "queue" or "play after '
+            'this". Check that every item exists first.'
         ),
         ["name", "items"],
         name=text("What to call it"),
+        add=text("Leave out to start a new playlist", enum=["next", "end"]),
         items={
             "type": "array",
-            "minItems": 2,
-            "maxItems": 20,
+            "minItems": 1,
+            "maxItems": 60,
             "items": {
                 "type": "object",
                 "required": ["title"],

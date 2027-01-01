@@ -53,7 +53,8 @@ Errors raise a `Refusal` with a code, a message and a next step. The shell, the 
 2. The AI calls a tool through `/mcp` (`agent/mcp.py`). `agent/toolbox.py` runs it.
 3. For websites, `playback.py` requests the page. `browser/bridge.py` uses the built-in browser (`mac/browser.m`, hidden WebKit), or the Chrome extension if the site is signed in only there. `browser/hands.py` starts the player.
 4. The keeper relays the stream with the headers the site expects (`cast/relay.py`).
-5. Some sites give their video only to their own player. Then the page plays in Chrome, `browser/showing.py` takes the picture and sound of its player and cuts them into pieces, and the keeper relays those.
+5. `browser/search.py` looks for a title on every saved website at once. It learns how each is searched, and proves it with a title that is there and a word that is not.
+6. Some sites give their video only to their own player. Then the page plays in Chrome, `browser/showing.py` takes the picture and sound of its player and cuts them into pieces, and the keeper relays those.
 
 ## Folders
 
@@ -67,7 +68,7 @@ Errors raise a `Refusal` with a code, a message and a next step. The shell, the 
 | `couchpilot/catalogue/` | Titles and covers from public catalogues. |
 | `couchpilot/browser/` | The built-in browser, Chrome, and the list of allowed sites. |
 | `couchpilot/agent/` | Spudnik: prompt, tools, chat, AI providers, external agents. |
-| `couchpilot/missions/` | Captions, lineup, gallery, night volume, Movie Night. |
+| `couchpilot/missions/` | Captions, the playlist, gallery, night volume, Movie Night. |
 | `couchpilot/sending/` | Casting from the Mac: video, slides or the whole screen. |
 | `couchpilot/service/` | Web service: authentication, routes, pages, TV connection. |
 | `couchpilot/*.py` | `couch.py`: main controller. `playback.py`: web video. `watcher.py`: TV events. `doctor.py`: diagnosis and repair. `backdrop.py`: phone background image. The rest: shared helpers. |

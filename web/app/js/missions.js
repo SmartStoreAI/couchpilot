@@ -35,7 +35,7 @@ const running = n =>
   n === "night"
     ? news.night?.on
     : n === "lineup"
-      ? news.lineup?.at >= 0
+      ? news.lineup?.on
       : n === "gallery"
         ? news.gallery?.on
         : news[n];
@@ -50,7 +50,11 @@ const poll1 = async () => {
 function missionNews(m, now_) {
   const was = JSON.stringify(news);
   news = m;
-  $("go").classList.toggle("live", Object.keys(ART).some(running));
+  lineNews(m.lineup);
+  $("go").classList.toggle(
+    "live",
+    Object.keys(ART).some(n => n !== "lineup" && running(n)),
+  );
   const q = m.gallery.quips.at(-1);
   if (q && heard !== null && q.at > heard) quip(q.text);
   heard = q ? q.at : (heard ?? 0);

@@ -128,25 +128,24 @@ function captionsPanel(on) {
 // Autopilot
 function lineupPanel(on) {
   if (on) {
-    const { name, items, at } = news.lineup,
-      list = el("ul", "list card");
-    items.forEach((x, n) => {
-      const press = () =>
-        n > at ? command("lineup", { drop: n }) : command("lineup", { go: n < at ? n : n + 1 });
-      const about = [n === at ? "Playing now" : "", x.trouble || x.about];
-      const word = n === at ? "Skip" : n < at ? "Replay" : "Remove";
-      const li = row(x.title, word, press, about.filter(Boolean).join(". "));
-      if (n === at) li.className = "on";
-      list.append(li);
-    });
-    const stop = big("Stop Autopilot", () => command("lineup", { stop: true }), false);
-    return [el("h2", "", name), list, lined(stop)];
+    const { name, at, count, next } = news.lineup,
+      about = [`${at + 1} of ${count}`, next && `Next: ${next}`].filter(Boolean).join(". ");
+    const see = () => {
+      closeMissions();
+      lineOpen();
+    };
+    const stop = () => playlist({ do: "pause" }).then(poll1);
+    return [
+      el("h2", "", name || "Playlist"),
+      intro(about),
+      lined(big("Open Playlist", see), big("Stop After This", stop, false)),
+    ];
   }
   const form = el("form"),
     wish = el("input", "field"),
     gap = el("div");
   wish.placeholder = "e.g., Two cozy holiday hours";
-  wish.setAttribute("aria-label", "Lineup prompt");
+  wish.setAttribute("aria-label", "What the playlist should be like");
   gap.style = "height:12px";
   form.append(
     wish,
@@ -157,10 +156,10 @@ function lineupPanel(on) {
     e.preventDefault();
     const t = wish.value.trim() || wish.placeholder;
     closeMissions();
-    ask(`Make me a channel with a lineup: ${t}. Pick well, keep it going, and start it.`);
+    ask(`Make me a playlist: ${t}. Pick well, keep it going, and start it.`);
   };
   return [
-    intro("Enter a mood or duration. Spudnik builds a custom lineup and plays it back-to-back."),
+    intro("Enter a mood or duration. Spudnik fills your playlist and plays it back-to-back."),
     form,
   ];
 }

@@ -61,6 +61,7 @@ class Bridge:
         self.in_chrome: set[str | None] = set()  # sites that are signed in there and not in ours
         self.sleepy: set[str | None] = set()  # sites whose player waits to be looked at
         self.adverts = Adverts()
+        self.chrome_turn = threading.Lock()
         self.persons: dict[str, queue.Queue[bool]] = {}  # windows that wait for the person
 
     def answers(self, within: float) -> bool:

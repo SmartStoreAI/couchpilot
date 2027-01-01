@@ -72,8 +72,130 @@ globalThis.couchHands = (() => {
     [...document.querySelectorAll("video")]
       .filter(v => v.duration > 0 && isFinite(v.duration))
       .sort((a, b) => b.duration - a.duration || size(b) - size(a))[0];
+  // How many pictures a second the film has, by the film's own clock. 0: it could not be told.
+  const pace = v =>
+    new Promise(ok => {
+      const times = [];
+      setTimeout(() => ok(0), 1500);
+      const next = (_, { mediaTime }) => {
+        times.push(mediaTime);
+        if (times.length < 25) return v.requestVideoFrameCallback(next);
+        const steps = times
+            .slice(1)
+            .map((t, i) => t - times[i])
+            .filter(d => d > 0.005)
+            .sort((a, b) => a - b),
+          usual = steps[steps.length >> 1],
+          even = steps.filter(d => Math.abs(d - usual) < usual / 4);
+        ok(even.length > 12 ? even.length / even.reduce((n, d) => n + d, 0) : 0);
+      };
+      v.requestVideoFrameCallback(next);
+    });
   const AT_ONCE = 600000; // bytes of a tape handed over in one go
+  // The box one types a title into. It has to say so itself: any other field is left alone.
+  const LOOKS =
+    /(^| )(search|searchbox|keywords?|query|t[iì]m|t[iì]m ki[eế]m|timkiem|buscar|rechercher|suche|cerca|cari)( |$)|検索|搜索|검색/i;
+  const spaced = t =>
+    ` ${(t || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const forSearch = e =>
+    e.type === "search" ||
+    !!e.closest("[role=search]") ||
+    /^(q|s|kw|keyword|search|query)$/i.test(e.name) ||
+    LOOKS.test(spaced([e.name, e.id, e.placeholder, e.getAttribute("aria-label")].join(" ")));
+  const box = () =>
+    [...document.querySelectorAll("input")]
+      .filter(e => /^(search|text|)$/i.test(e.getAttribute("type") || ""))
+      .filter(e => forSearch(e) && !e.disabled && !e.readOnly)
+      .filter(e => !e.form?.querySelector("input[type=password],input[type=email],textarea"))
+      .sort((a, b) => seen(b) - seen(a))[0];
   return {
+    // Where this page's search leads: addresses with {words} in them.
+    searches() {
+      const to = [];
+      for (const s of document.querySelectorAll('script[type="application/ld+json"]'))
+        for (const m of s.textContent.matchAll(
+          /"(?:urlTemplate|target)"\s*:\s*"(https?:[^"]+\{[^"}]+\}[^"]*)"/g,
+        ))
+          to.push(m[1].replace(/\\\//g, "/").replace(/\{[^}]+\}/, "{words}"));
+      const e = box(),
+        f = e?.form;
+      if (f && e.name && f.method === "get" && /^https?:/.test(f.action)) {
+        const more = [...f.querySelectorAll("input[type=hidden][name]")].map(
+          h => "&" + encodeURIComponent(h.name) + "=" + encodeURIComponent(h.value),
+        );
+        to.push(
+          f.action.split(/[?#]/)[0] + "?" + encodeURIComponent(e.name) + "={words}" + more.join(""),
+        );
+      }
+      return [...new Set(to)];
+    },
+    // Every link with what it is about. Where the link itself says little, the card around it does.
+    cards() {
+      const names = new Map();
+      for (const a of document.querySelectorAll("a[href]")) {
+        const url = a.href.split("#")[0],
+          img = a.querySelector("img");
+        if (!/^https?:/.test(url)) continue;
+        let said = [a.innerText, a.title, a.getAttribute("aria-label"), img?.alt].map(tidy);
+        for (let up = a.parentElement, i = 0; up && i < 4; up = up.parentElement, i++) {
+          if ([...up.querySelectorAll("a[href]")].some(x => x.href.split("#")[0] !== url)) break;
+          if (up.querySelector("h1,input,select,form")) break; // a part of the page, which may repeat the question
+          const all = tidy(up.innerText);
+          if (all.length > 140) break; // no longer a card
+          said.push(all);
+        }
+        said = [...new Set(said.filter(Boolean))];
+        const name = said
+          .filter((x, i) => !said.some((y, j) => j !== i && y.includes(x)))
+          .join("\u2502");
+        if (name.length > (names.get(url) || "").length) names.set(url, name.slice(0, 200));
+      }
+      return [...names].slice(0, 400).map(([url, name]) => [name, url]);
+    },
+    // Types a title into the page's own search box. False: there is none to be seen yet, and what may bring it out has
+    // been pressed. `last`: then type into the one that cannot be seen.
+    seek(words, last) {
+      const e = box();
+      if (!e || (!seen(e) && !last)) {
+        [...document.querySelectorAll("button,a,[role=button],[onclick]")]
+          .filter(x => seen(x) && LOOKS.test(spaced(says(x))) && safe(x))
+          .find(x => !/^https?:/.test(x.getAttribute("href") || ""))
+          ?.click();
+        return false;
+      }
+      globalThis.couchBox = e;
+      e.focus();
+      // As the page's own script would see it typed.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, words);
+      e.dispatchEvent(
+        new InputEvent("input", { bubbles: true, data: words, inputType: "insertText" }),
+      );
+      e.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    },
+    // And presses Return there: in that very box, while it still holds the words. A form that sends something in is
+    // submitted only when it says that it is for searching.
+    enter(words) {
+      const e = globalThis.couchBox,
+        key = {
+          key: "Enter",
+          code: "Enter",
+          keyCode: 13,
+          which: 13,
+          bubbles: true,
+          cancelable: true,
+        };
+      if (!e?.isConnected || e.value !== words) return false;
+      e.focus();
+      const kept = e.dispatchEvent(new KeyboardEvent("keydown", key));
+      e.dispatchEvent(new KeyboardEvent("keyup", key));
+      const f = e.isConnected && e.form,
+        asks =
+          f &&
+          (f.method === "get" || LOOKS.test(spaced([f.getAttribute("action"), f.id].join(" "))));
+      if (kept && asks) f.requestSubmit();
+      return true;
+    },
     // This frame's film, once its player has it: how long it is, and how sharp.
     film() {
       const v = film(),
@@ -82,21 +204,25 @@ globalThis.couchHands = (() => {
       const about = v && { d: v.duration, w: v.videoWidth, h: v.videoHeight, size: size(v) };
       return about ? { ...about, frame: globalThis.couchFrame, extension } : null;
     },
-    // Plays the film from a moment on, silently, and keeps what its player shows until it is taken. It stops `short` of
+    // Plays the film from a moment on, silently and `rate` times as fast, and keeps what its player shows until it is taken. It stops `short` of
     // the end, since many pages go on to the next episode there.
-    async record(frame, at, short) {
+    async record(frame, at, short, rate) {
       const v = film();
       if (!v || frame !== globalThis.couchFrame) return null;
       globalThis.couchTape?.stop();
       globalThis.couchFilm = v;
       v.muted = true;
-      v.playbackRate = 1;
+      // Its pitch goes up with it, so that slowing it down again on the Mac gives back what was there.
+      v.preservesPitch = false;
+      v.playbackRate = rate;
       v.pause();
       if (Math.abs(v.currentTime - at) > 0.05) {
         const there = new Promise(ok => v.addEventListener("seeked", ok, { once: true }));
         v.currentTime = at;
         await Promise.race([there, new Promise(ok => setTimeout(ok, 10000))]);
       }
+      // Taken from a film that stands still, Chrome gives no more pictures a second than the film has at its own speed.
+      await v.play();
       const tape = { left: [], broken: false, ended: false, waits: false },
         rec = new MediaRecorder(v.captureStream(), {
           mimeType: 'video/mp4;codecs="avc1.640028,mp4a.40.2"',
@@ -119,6 +245,7 @@ globalThis.couchHands = (() => {
       const deaf = [
         listen("waiting", () => rec.state === "recording" && rec.pause()),
         listen("playing", () => rec.state === "paused" && rec.resume()),
+        listen("ratechange", () => v.playbackRate !== rate && (v.playbackRate = rate)),
         listen("pause", () => !tape.waits && !v.ended && v.play().catch(() => {})),
         listen("timeupdate", enough),
         listen("ended", enough),
@@ -145,9 +272,9 @@ globalThis.couchHands = (() => {
         } else v.play().catch(() => {}); // and `playing` goes on taking
       };
       globalThis.couchTape = tape;
+      const from = v.currentTime;
       rec.start(500);
-      await v.play();
-      return { at: v.currentTime };
+      return { at: from, fps: await pace(v) };
     },
     take(frame, wait) {
       const tape = globalThis.couchTape;

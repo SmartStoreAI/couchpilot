@@ -154,13 +154,39 @@ const main = (text, go) => {
 
 // For a video whose address is not to be had, the Mac opens the page itself and plays it for the TV.
 const byPage = () => api("/api/page", { url: tab.url, title: tab.title, at: video?.at });
-const playPage = () => main("Play on TV", byPage);
+const playPage = () => {
+  main("Play on TV", byPage);
+  later({ do: "page", url: tab.url, title: tab.title });
+};
 const REFUSED = ["site_unreachable", "own_player", "not_a_video", "tv_rejected"];
 
 // CouchPilot was updated, and Chrome still runs the extension from before.
 const fresh = await fetch(chrome.runtime.getURL("manifest.json")).then(r => r.json());
 const busy = Object.keys((await chrome.storage.session.get("mine")).mine || {}).length; // a video may come from here
 if (fresh.version !== chrome.runtime.getManifest().version && !busy) chrome.runtime.reload();
+
+// Later, after what is on. The page's own video is left alone.
+const later = body => {
+  const b = document.createElement("button"),
+    t = document.createElement("span");
+  b.className = "also";
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></svg>';
+  t.textContent = "Add to Playlist";
+  b.append(t);
+  b.onclick = async () => {
+    if (b.dataset.done) return;
+    b.dataset.done = 1;
+    try {
+      const r = await api("/api/playlist", body);
+      b.querySelector("path").setAttribute("d", "M5 12.500l4.500 4.500L19 7.500");
+      t.textContent = r.count > 1 ? `Added, ${r.count} in the playlist` : "Added to playlist";
+    } catch (e) {
+      say(e.message, true);
+      delete b.dataset.done;
+    }
+  };
+  $("found").append(b);
+};
 
 const want = new URLSearchParams(location.search).get("tab"); // the tests open this page as a tab
 const tab = want
@@ -186,6 +212,11 @@ if (APPS.test(host) && (!/amazon/.test(host) || tab.url.includes("/video/"))) {
   if (new URL(tab.url).pathname.length > 5) {
     say("");
     main("Open on TV", () => api("/api/send", { url: tab.url, at: video?.at }));
+    if (/youtu/.test(host))
+      later({
+        do: "add",
+        items: [{ video: tab.url, title: tab.title.replace(/ - YouTube$/, "") }],
+      });
   } else say("Open a video or title first.");
 } else if (!streams.length) {
   if (video) {
@@ -234,6 +265,7 @@ if (APPS.test(host) && (!/amazon/.test(host) || tab.url.includes("/video/"))) {
       say("");
       $("about").textContent = [host, about(good[0])].filter(Boolean).join(" · ");
       main("Play on TV", play(good[0], true));
+      later({ do: "page", url: tab.url, title: tab.title });
       if (good.length > 1) {
         const p = document.createElement("p");
         p.className = "small";

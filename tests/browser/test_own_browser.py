@@ -33,6 +33,14 @@ onclick="fetch('/stream?token=1')">Play</button>"""
 CHECK = """<title>Just a moment...</title><p>Are you a person?</p>
 <button style="position:fixed;left:25%;top:50%;width:50%;height:20%"
 onclick="document.cookie='person=1; path=/'; location.reload()">I am</button>"""
+BOXES = """<title>Boxes</title><form method="post" action="/sent"><input name="newsletter" placeholder="Your time">
+</form><input name="runtime"><form method="post" action="/sent"><input name="s" id="user"><input type="password"></form>
+<button aria-label="Open search" onclick="q.hidden=false">o</button>
+<form method="post" action="/sent"><input hidden id="q" name="searchBox" placeholder="Search" onkeydown="
+if(event.key==='Enter') out.append(' return pressed ')"></form><p id="out"></p><script>
+for (const [n, e] of [['news', document.forms[0][0]], ['runtime', document.querySelector('[name=runtime]')],
+['user', user], ['search', q]]) e.addEventListener('input', () => out.append(' ' + n + ': ' + e.value + ' '))
+</script>"""
 ADVERTS = """<title>Episode 1</title><script src="/ads/pop.js"></script><p class="advert">Buy this</p><p>Some words.</p>"""
 
 
@@ -63,6 +71,8 @@ class Site(BaseHTTPRequestHandler):
             body = TEASER
         elif self.path in ("/", "/guarded") and Site.guarded:
             body = PLAYER if "person=1" in (self.headers.get("Cookie") or "") else CHECK
+        elif self.path == "/boxes":
+            body = BOXES
         elif self.path == "/stubborn":  # no adverts, no film
             body = '<title>Episode 1</title><script src="/ads/needed.js"></script>'
         elif self.path == "/ads/needed.js":
@@ -191,6 +201,28 @@ class OwnBrowser(Phone):
         self.assertEqual(("Buy this" in said, "Some words." in said), (False, True))
         self.assertNotIn("/ads/pop.js", [path for path, _ in Site.seen])
 
+    def test_only_a_search_box_is_typed_into(self):
+        """Not the newsletter's field, not a sign-in, and a form that sends something in is not submitted."""
+        page = self.at + "/boxes"
+        with hands.Tab(self.bridge, page) as tab:
+            self.assertFalse(
+                tab.first("seek", "Metropolis", False),
+                "it is hidden, and its button is pressed first",
+            )
+            time.sleep(0.3)
+            self.assertTrue(tab.first("seek", "Metropolis", False))
+            typed = tab.first("read", "")["text"]
+            self.assertIn("search: Metropolis", typed)
+            for other in ("news: Metropolis", "runtime: Metropolis", "user: Metropolis"):
+                self.assertNotIn(other, typed)
+            self.assertTrue(tab.first("enter", "Metropolis"))
+            time.sleep(0.5)
+            self.assertIn("return pressed", tab.first("read", "")["text"])
+            self.assertEqual([p for p, _ in Site.seen if p.startswith("/sent")], [])
+            self.assertFalse(
+                tab.first("enter", "Something else"), "what is in the box is not what was typed"
+            )
+
     def test_a_player_that_needs_its_adverts_gets_them(self):
         made = adverts.rules(["/ads/needed.js$script"])
         (adverts.folder() / "rules-needed.json").write_text(json.dumps(made))
@@ -251,6 +283,7 @@ class OwnBrowser(Phone):
 
     def test_a_player_in_a_frame_is_started_and_its_stream_found(self):
         hands.read(self.bridge, self.at + "/enter")
+        Site.seen.clear()
         found = hands.play(self.bridge, self.at + "/watch-1")["streams"]
         self.assertEqual(
             [(s["url"], s["hls"]) for s in found], [(self.at + "/stream?token=1", True)]

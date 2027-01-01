@@ -18,6 +18,7 @@ Open **Settings** and complete **Finish Setup**. If macOS asks for access to you
 | **Screen Access** (optional) | Let Spudnik see the TV's screen. See below |
 
 - To add a website: press the CouchPilot TV button on it in Chrome, ask Spudnik for it, or use **Settings > Websites**. Press **Sign In** if it needs an account. Add a note to tell Spudnik how the site works, for example "Use server 2".
+- Spudnik and **Search** look on all of your websites at once, by a title's other names too. A new website takes a minute or two to learn. If one can't be searched, the app names it.
 - AI use counts towards your own plan. Claude also accepts an Anthropic API key.
 - For sites that use **Sign in with Google**: sign in to the site in Chrome, then choose **Use Chrome Sign-In**.
 
@@ -62,9 +63,20 @@ First time: choose **Allow**, then turn on CouchPilot in **System Settings > Pri
 2. Click **CouchPilot TV** in the toolbar.
 3. Choose **Play on TV**. A new website is added to your list. For YouTube and streaming services, choose **Open on TV**.
 
-Some sites play only in their own player. CouchPilot then opens the page in a second tab in Chrome and sends what plays there. Leave Chrome open until the video ends. Starting and skipping take about 15 seconds. The picture is as sharp as in Chrome; some sites lower it when an ad blocker is on.
+Some sites play only in their own player. CouchPilot then opens the page in a second tab in Chrome and sends what plays there. Leave Chrome open until the video ends. Starting and skipping take about 15 seconds. It plays faster there than on the TV, so the rest of an episode is soon ready. The picture is as sharp as in Chrome; some sites lower it when an ad blocker is on.
 
 Netflix, Disney+ and other protected services play only in their TV apps.
+
+### Playlist
+
+Open it with the playlist button on what is playing. It holds videos from websites, YouTube, your media libraries and your Mac.
+
+- **Add:** tap **+** in Search or on Spudnik's cards, choose **Add to Playlist** in Chrome, ask Spudnik, or type a name or paste a link at the bottom of the playlist. A YouTube playlist link adds up to 100 videos.
+- **Add the Next Episodes:** adds the rest of the show you are watching.
+- **Play:** tap any video. **Reorder:** drag its handle. **Remove:** swipe left. **Undo** brings it back.
+- **Save:** keeps a copy under a name. Saved playlists are at the bottom, and in Search.
+
+If you put on something else, the playlist waits. Tap **Play** to continue. In the YouTube app, a video you choose near the end of another one can be taken for autoplay; the playlist then goes on.
 
 ### Play a file
 

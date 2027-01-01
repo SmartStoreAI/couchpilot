@@ -17,11 +17,13 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from .. import doctor, journal, store
+from ..browser import search
 from ..browser.sites import add_site, saved_site, set_note
 from ..catalogue import titles
 from ..control.apps import APPS, open_command, search_command, view_command, youtube
 from ..control.picture import NAMES
 from ..libraries import connected
+from ..missions.playlist import fit
 from ..refusals import Refusal
 from ..sending import mirror
 from ..service import this_mac
@@ -40,7 +42,6 @@ STREAMING = re.compile(
     r"(^|\.)(netflix|youtube|disneyplus|primevideo|amazon|hulu|max|hbomax|tubitv)\.com$"
 )
 CARD = ("title", "why", "about", "where", "url", "file", "app", "video")
-STOP = ("title", "about", "video", "url", "file")  # one stop of a lineup
 
 
 SOFT = 480  # lines; below this a picture looks blurred on a TV
@@ -145,7 +146,8 @@ class Toolbox:
             except Refusal:
                 pass
         ready = self.couch.playback.prepared(s["page"]) if s["page"] else 0
-        return out + (f" The next {ready} episodes are ready." if ready else "")
+        out += f" The next {ready} episodes are ready." if ready else ""
+        return out + self.couch.lineup.in_words()
 
     def look(self, at: float | None = None, spread: float | None = None) -> Blocks:
         s = self.couch.state()
@@ -256,22 +258,23 @@ class Toolbox:
 
     # --- finding something ---
     def find(self, words: str) -> str:
-        """Everything of theirs by that name: libraries first, then the files on the Mac."""
-        rows = [
-            f"{i['title']} ({i['about']}) | {i['from']} | {i['ref']}"
-            for i in connected.search(words)
-        ]
+        """That title, wherever they can play it: libraries, files on the Mac, and every saved website at once."""
+        with ThreadPoolExecutor(2) as pool:
+            elsewhere = pool.submit(search.find, self.couch.finder, words)
+            own = pool.submit(connected.search, words)
+        rows = [f"{i['title']} ({i['about']}) | {i['from']} | {i['ref']}" for i in own.result()]
         rows += [
             f"{v['name']} | a file on the Mac | {v['file']}"
             for v in files.library(words)["items"][:10]
         ]
         if not rows:
-            return "Nothing by that name in their libraries or on the Mac."
+            rows = ["Nothing by that name in their libraries or on the Mac."]
+        on_sites = search.in_words(*elsewhere.result()).replace("<", "\u2039")
         how = (
-            "Give `play` the last part as `url`, or as `file` for a file on the Mac. "
-            "A series starts at their next episode.\n"
+            "Give `play` the last part as `url`, or as `file` for a file on the Mac. A series in a library starts at "
+            "their next episode; on a website the address is often the show's page, so `browse` it for the episode.\n"
         )
-        return how + "\n".join(rows)
+        return how + "\n".join(rows) + (f"\nOn their websites:\n{on_sites}" if on_sites else "")
 
     def library(self, match: str = "") -> str:
         found = files.library(match)
@@ -290,7 +293,9 @@ class Toolbox:
         # A page cannot close the tag that marks its words as a page's.
         inside = f"{text}\n\nLinks:\n{links}".replace("<", "\u2039")
         address = quote(str(page.get("url")), safe=":/?&=%#")
-        return f'<page url="{address}">\n{inside}\n</page>'
+        note = (saved_site(url) or {}).get("note")
+        noted = f"Your note on this site: {plain(note)}\n" if note else ""
+        return f'{noted}<page url="{address}">\n{inside}\n</page>'
 
     def mirror(self, on: bool, url: str | None = None) -> str:
         if not on:
@@ -431,27 +436,30 @@ class Toolbox:
         self.couch.party.dealt(cards)
         return "The cards are on the phone. Do not repeat them in words."
 
-    def lineup(self, name: str, items: list[dict]) -> str:
-        self.ask_to_replace(name)
-        good: list[dict] = []
-        bad: list[dict] = []
+    def lineup(self, name: str, items: list[dict], add: str | None = None) -> str:
+        line, good, bad = self.couch.lineup, [], []
         for item in items:
-            stop = clean(item, STOP)
-            stop["video"] = youtube(stop.get("video"))
-            (good if can_play(stop) else bad).append(stop)
-        if len(good) < 2:
+            try:
+                good.append(fit(item))
+            except Refusal:
+                bad.append(str(item.get("title") or "one without a title"))
+        if not good or (len(good) < 2 and not add):
             raise Refusal(
                 "invalid_value",
-                "At least two playable items are required",
+                "At least two playable items are required"
+                if not add
+                else "None of these can be played",
                 "Each item needs a YouTube URL, a saved website page, or a library path.",
             )
+        left_out = f" Left out: {', '.join(bad)}." if bad else ""
+        if add:
+            self.couch.still_wanted()
+            line.add(good, soon=add == "next")
+            return f"Added {len(good)}.{line.in_words()}{left_out}"
+        self.ask_to_replace(name)
         self.couch.still_wanted()
-        self.couch.lineup.set(name, good)
-        if self.couch.lineup.at < 0:
-            why = "; ".join(f"{s['title']}: {s.get('trouble', 'did not start')}" for s in good)
-            raise Refusal("no_stream", "None of them would play", why[:400])
-        left_out = f" Left out: {', '.join(b['title'] for b in bad)}." if bad else ""
-        return f"Playing. {len(good)} in the lineup.{left_out}"
+        line.set(name, good)
+        return f"Playing. {len(good)} in the playlist.{left_out}"
 
     def mission(
         self,
@@ -503,9 +511,3 @@ def card(item: dict) -> dict[str, Any]:
     page = out.get("url") and item.get("ready") is True
     out["ready"] = bool(out.get("file") or out.get("video") or page)
     return out
-
-
-def can_play(stop: dict) -> bool:
-    if stop["video"] or (stop.get("url") and saved_site(stop["url"])):
-        return True
-    return bool(stop.get("file")) and stop["file"] in {v["file"] for v in files.videos()}

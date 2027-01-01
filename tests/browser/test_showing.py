@@ -59,8 +59,9 @@ class PretendChrome:
             case "read":
                 return {"title": "Tập 01 Show"}
             case "record":
-                self.left = tape(40 - job["args"][1])
-                return {"at": job["args"][1]}
+                at, rate = job["args"][1], job["args"][3]
+                self.left = tape(max(1, round((40 - at) / rate)))
+                return {"at": at, "fps": 24}
             case "take":
                 now, self.left = self.left[:200_000], self.left[200_000:]
                 data = base64.b64encode(now).decode()
@@ -125,7 +126,7 @@ class Shown(LivingRoom):
         chrome.answer = lambda job, real=chrome.answer: (
             {"data": "", "more": False, "broken": False, "ended": False}  # nothing comes yet
             if job["name"] == "take"
-            else real({**job, "args": ["f", 0]} if job["name"] == "record" else job)
+            else real({**job, "args": ["f", 0, 0.5, 1.5]} if job["name"] == "record" else job)
         )
         waiting = [threading.Thread(target=shown.piece, args=(n,)) for n in (3, 4, 5)]
         for each in waiting:
@@ -236,6 +237,54 @@ class Shown(LivingRoom):
         for n in range(12):
             self.assertEqual(self.get(f"{base}/{n}.ts")[:1], b"G")
         self.assertEqual([m[0] for m in chrome.moves].count("open"), 1, "in the same tab")
+
+    def test_the_page_plays_faster_and_the_tv_gets_the_speed_of_life(self):
+        chrome = PretendChrome()
+        _, stream = self.open(chrome)
+        base = stream["url"].rsplit("/", 1)[0]
+        self.get(f"{base}/5.ts")
+        recorded = next(m[2] for m in chrome.moves if m[1] == "record")
+        self.assertEqual(recorded[3], showing.RATE)
+        self.assertGreater(showing.RATE, 1, "or there is never a reserve")
+        made = self.get(f"{base}/5.ts")
+        look = [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v",
+            "-show_entries",
+            "packet=pts_time",
+            "-of",
+            "csv=p=0",
+            "-",
+        ]
+        said = subprocess.run(look, input=made, capture_output=True, check=True).stdout.decode()
+        times = sorted(float(t.strip(",")) for t in said.split())
+        self.assertAlmostEqual(times[-1] - times[0], 2 - 1 / 24, delta=0.05)
+        self.assertEqual(len(times), 48)
+
+    def test_a_reserve_that_is_full_rests_for_a_while(self):
+        chrome = PretendChrome()
+        shown, _ = self.open(chrome)
+        waits = []
+        shown.taking, shown.into = mock.Mock(), shown.pieces
+        answer = {"data": "", "more": False, "broken": False, "ended": False}
+        shown.tab.run = lambda name, *args, **_: waits.append(args[1]) or [answer]
+        for shown.head in (100, 901, 899, 845, 839, 890, 902):
+            shown.take()
+        self.assertEqual(waits, [False, True, True, True, False, False, True])
+        shown.taking = None
+
+    def test_the_pace_of_films(self):
+        for fps, filter_ in (
+            (23.976, "fps=24000/1001,"),
+            (24, "fps=24/1,"),
+            (59.9, "fps=60000/1001,"),
+            (17, ""),
+            (0, ""),
+        ):
+            self.assertEqual(showing.evenly(fps), filter_)
 
     def test_old_pieces_go(self):
         shown, stream = self.open(PretendChrome())

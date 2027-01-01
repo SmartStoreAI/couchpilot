@@ -70,14 +70,15 @@ class Watcher:
             left = s["duration"] - s["position"]
         self.keep_place(s)
         self.set_pace(s, left)
-        if s["page"] and left is not None and left < 70 and couch.lineup.at < 0:
+        if s["page"] and left is not None and left < 70 and not couch.lineup.on:
             in_background(couch.playback.warm_next, s["page"])
         self.note_mac()
         self.note_history(s)
         ended = media.idle_reason == "FINISHED" and media.content_id == ours.get("url")
         couch.gallery.tick(s)
-        couch.lineup.tick(s, ended)
-        if couch.lineup.at < 0 and ended and ours.get("page") and self.carried != ours["url"]:
+        if couch.lineup.tick(s, ended) and ours.get("page"):
+            self.carried = ours["url"]
+        if not couch.lineup.on and ended and ours.get("page") and self.carried != ours["url"]:
             self.carried = ours["url"]
             asleep = couch.timer.at
             if asleep is None or time.time() < asleep:

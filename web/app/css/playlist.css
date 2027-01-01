@@ -1,0 +1,507 @@
+/* Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md. */
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0 */
+/* the playlist */
+#queue {
+  position: relative;
+}
+#queuen {
+  position: absolute;
+  left: 25px;
+  top: 3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font:
+    700 11px/16px -apple-system,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#queuen:empty {
+  display: none;
+}
+#waits:not([hidden]) {
+  flex: none;
+  margin: 0 16px 12px;
+  padding: 8px 14px 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#waitsopen {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  text-align: start;
+}
+#waitsopen b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#line[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(92dvh, 860px);
+  padding: 16px 0 0;
+}
+#line > header {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 12px 12px 20px;
+}
+#line > header div {
+  flex: 1;
+  min-width: 0;
+}
+#linename {
+  font-size: 22px;
+  line-height: 1.2;
+  outline: 0;
+  overflow-wrap: anywhere;
+}
+#lineabout {
+  margin-top: 3px;
+  min-height: 19px;
+  font-variant-numeric: tabular-nums;
+}
+#linebody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  padding: 0 16px 20px;
+}
+#lineplay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+#lineplay svg {
+  width: 20px;
+  height: 20px;
+  margin-left: -6px;
+}
+#linetools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+#linetools button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 4px 8px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+#linetools button:active {
+  background: var(--press);
+}
+#linetools svg {
+  width: 21px;
+  height: 21px;
+}
+#linetools [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+#linehint {
+  margin: 0 4px 10px;
+}
+#linelist {
+  list-style: none;
+  padding: 0;
+  margin: 0 -6px;
+}
+#linelist li {
+  position: relative;
+  border-radius: 16px;
+  overflow: clip;
+}
+#linelist .slide {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 16px;
+  background: var(--surface);
+  touch-action: pan-y;
+  transition: translate 220ms var(--out);
+}
+#linelist .sliding .slide {
+  transition: none;
+}
+#linelist .gone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--press);
+  color: var(--text2);
+  font-size: 14px;
+  font-weight: 600;
+  visibility: hidden;
+}
+#linelist :is(.sliding, .leaving) .gone {
+  visibility: visible;
+}
+#linelist .far-enough .gone {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+#linelist .leaving {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+#linelist .body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 7px 0 7px 6px;
+  text-align: start;
+}
+#linelist .body:active {
+  scale: 1;
+}
+#linelist .body > span {
+  flex: 1;
+  min-width: 0;
+}
+#linelist b {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#linelist .t2 {
+  display: block;
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
+}
+#linelist .art {
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--text2);
+  font-size: 20px;
+  font-weight: 600;
+}
+#linelist img,
+.collage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#linelist .was :is(.art, b) {
+  opacity: 0.5;
+}
+#linelist .on .slide {
+  background: var(--soft);
+}
+#linelist .on b {
+  font-weight: 650;
+}
+#linelist .on .t2 {
+  color: var(--text);
+}
+#linelist .far {
+  display: block;
+  height: 3px;
+  margin: 6px 0 1px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ink) var(--p), var(--track) var(--p));
+}
+/* the one that is on: three bars that dance, and rest when it is paused */
+.bars {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: rgb(0 0 0/0.55);
+}
+#linelist .on .bars {
+  display: flex;
+}
+.bars u {
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: #fff;
+  transform: scaleY(0.3);
+  animation: dance 900ms ease-in-out infinite alternate;
+}
+.bars u:nth-child(2) {
+  animation-duration: 640ms;
+  animation-delay: -300ms;
+}
+.bars u:nth-child(3) {
+  animation-duration: 760ms;
+  animation-delay: -520ms;
+}
+#linelist .paused .bars u {
+  animation-play-state: paused;
+}
+@keyframes dance {
+  to {
+    transform: scaleY(1);
+  }
+}
+#linelist .tool {
+  width: 44px;
+  height: 54px;
+  border-radius: 12px;
+  color: var(--text2);
+}
+#linelist :focus-visible {
+  outline-offset: -3px;
+}
+#linelist .grip {
+  touch-action: none;
+  cursor: grab;
+}
+#linelist .out {
+  width: 36px;
+  opacity: 0;
+  pointer-events: none;
+}
+#linelist .out:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  #linelist .out:not(:focus-visible) {
+    position: absolute;
+    right: 44px;
+  }
+}
+@media (hover: hover) {
+  #linelist li:hover .slide {
+    background: var(--bubble);
+  }
+  #linelist li:hover .out {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #linelist .on .out {
+    visibility: hidden;
+  }
+  .add:hover {
+    background: rgb(0 0 0/0.82);
+  }
+}
+#linelist .on .out {
+  visibility: hidden;
+}
+#linelist.sorting li {
+  transition: translate 200ms var(--out);
+}
+#linelist.sorting .held {
+  z-index: 2;
+  transition: none;
+  box-shadow: var(--raised);
+}
+#linelist .held .slide {
+  background: var(--press);
+}
+#lineempty {
+  padding: 26px 20px 22px;
+  text-align: center;
+  text-wrap: balance;
+}
+#lineempty b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+#linemore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+#linekept h3 {
+  margin: 26px 4px 4px;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+#linekeptlist {
+  list-style: none;
+  padding: 0;
+}
+#linekeptlist li {
+  display: flex;
+  align-items: center;
+}
+#linekeptlist .item {
+  padding: 8px 4px;
+}
+#linekeptlist .tool {
+  color: var(--text2);
+}
+.collage {
+  flex: none;
+  width: 54px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--text2);
+}
+.collage[data-n="2"],
+.collage[data-n="3"],
+.collage[data-n="4"] {
+  grid-template-columns: 1fr 1fr;
+}
+.collage[data-n="3"] img:first-child {
+  grid-row: span 2;
+}
+.collage img {
+  min-height: 0;
+}
+.keptlist .collage {
+  width: 100%;
+  border-radius: 11px;
+}
+#linekeep {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+/* always at hand at the foot: what was just done, and the way to add more */
+#linefoot {
+  flex: none;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: var(--line);
+}
+#linesaid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 14px;
+}
+#linesaid span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#lineundo {
+  margin: -11px -16px;
+  padding: 11px 16px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#lineadd {
+  display: flex;
+  gap: 8px;
+}
+#lineadd .pill {
+  min-height: 46px;
+}
+/* the + on whatever can be watched */
+.addable {
+  position: relative;
+  min-width: 0;
+  flex: none;
+}
+.add {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+.add::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: rgb(0 0 0/0.62);
+}
+.add svg {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  stroke-width: 2.4;
+}
+.add.added::before {
+  background: var(--ink);
+}
+.add.added svg {
+  color: var(--on-ink);
+}
+.reel .addable {
+  scroll-snap-align: start;
+}
+.reel .addable .add {
+  width: 44px;
+}
+:is(#files, #onsites) .addable {
+  display: flex;
+  align-items: center;
+}
+:is(#files, #onsites) .add {
+  position: relative;
+  flex: none;
+  margin-right: 4px;
+}
+:is(#files, #onsites) .add::before {
+  background: var(--soft);
+}
+:is(#files, #onsites) .add.added::before {
+  background: var(--ink);
+}
+:is(#files, #onsites) .item {
+  min-width: 0;
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bars u {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+  #linelist .slide,
+  #linelist .leaving,
+  #linelist.sorting li {
+    transition: none;
+  }
+}

@@ -23,6 +23,7 @@ from .agent.outside import OutsideAgents
 from .agent.toolbox import Toolbox
 from .backdrop import Backdrop
 from .browser.bridge import Bridge
+from .browser.search import Finder
 from .cast import player
 from .cast.player import State
 from .catalogue.shelf import Shelf
@@ -43,9 +44,9 @@ from .control.picture import Picture
 from .control.screen_access import ScreenAccess
 from .missions.captions import Captions
 from .missions.gallery import Gallery
-from .missions.lineup import Lineup
 from .missions.night import Night
 from .missions.party import Party
+from .missions.playlist import Playlist
 from .playback import Playback
 from .questions import Question, Questions
 from .refusals import Refusal
@@ -73,6 +74,7 @@ class Couch:
         self.link = link
         self.clicker = clicker or make_clicker(link)
         self.bridge, self.questions = Bridge(), Questions()
+        self.finder = Finder(self.bridge)
         self.agents, self.errand = OutsideAgents(), threading.local()
         self.picture = Picture(self.shell, self.fetch)
         self.deck, self.timer = Deck(self), SleepTimer(lambda: self.do(["pause"]))
@@ -80,7 +82,7 @@ class Couch:
         self.installed: tuple[float, list[str]] = (0, [])  # when the TV was asked, and its apps
         self.broke: dict | None = None  # the video that stopped by itself, until it is on again
         self.playback, self.watcher = Playback(self, inspect), Watcher(self)
-        self.captions, self.lineup, self.gallery = Captions(self), Lineup(self), Gallery(self)
+        self.captions, self.lineup, self.gallery = Captions(self), Playlist(self), Gallery(self)
         self.night, self.party = Night(), Party(self)
         self.shelf, self.backdrop, self.tools = Shelf(), Backdrop(), Toolbox(self)
         self.chat = Chat(self)
@@ -177,6 +179,9 @@ class Couch:
     def do(self, args: Any) -> dict:
         """One player command, given as its words and under the command line's own rules. `next` on a web video means
         the next episode's page."""
+        if args == ["next"] and self.lineup.on and self.lineup.coming():
+            self.lineup.step()
+            return {"effect": "updated", "tv": self.state()}
         page = self.state()["page"] if args == ["next"] else None
         if page:
             return self.playback.follow(page)

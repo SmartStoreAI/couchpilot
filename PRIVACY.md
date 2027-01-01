@@ -8,10 +8,10 @@ Last updated: December 27, 2026
 
 - Watch history
 - Spudnik chats
-- Settings and saved websites
+- Settings, saved websites and playlists
 - Paired devices
 - Media server sign-ins
-- For sites that play only in their own player: up to 15 minutes of the video, deleted when it leaves the TV
+- For sites that play only in their own player: up to 40 minutes of the video, deleted when it leaves the TV
 
 Location: `~/.local/state/tv`. Speech recognition runs on your Mac. Audio is never uploaded.
 
@@ -39,13 +39,14 @@ Your Mac connects to these services directly. Each one can see your IP address.
 
 | Service | Data | When |
 |---|---|---|
-| anilist.co, tvmaze.com, en.wikipedia.org | Search words | You search, or open Search |
+| anilist.co, tvmaze.com, en.wikipedia.org | Search words, or a video's title | You search, open Search, or add to your playlist |
 | anilist.co, tvmaze.com, wikimedia.org | Cover image requests | A cover first appears |
 | archive.org | Search words and the film you play | You use the Internet Archive |
 | itunes.apple.com, mzstatic.com (Apple) | App icon requests | You first open Apps |
 | plex.tv | Your sign-in | You connect Plex |
 | Your Jellyfin or Plex server | What you play and your position | You connect a server |
-| Websites you add or play from | The same data as in a browser | You play a video from them |
+| youtube.com, ytimg.com (Google) | The link, and cover image requests | You add a YouTube video to your playlist |
+| Websites you add or play from | The same data as in a browser, and your search words | You search or ask Spudnik for a title, play a video from them, or paste a link to one. CouchPilot also visits them now and then to learn how their search works |
 | Tailscale | Encrypted traffic | You turn on Away From Home |
 | huggingface.co | Speech model download | You first use captions or ask what was said |
 | filters.adtidy.org (AdGuard), raw.githubusercontent.com (GitHub) | Ad-block list downloads | Once a day, when Spudnik opens a website |

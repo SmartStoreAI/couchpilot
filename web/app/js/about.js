@@ -57,7 +57,10 @@ function about() {
             minute: "2-digit",
           }),
       ],
-      ["Up next", now.next ? "Next episode, automatically" : ""],
+      [
+        "Up next",
+        (news.lineup?.on && news.lineup.next) || (now.next ? "Next episode, automatically" : ""),
+      ],
     ].filter(([, what]) => what);
   $("aboutname").textContent = now.title || "Video";
   $("aboutrows").replaceChildren(

@@ -5,7 +5,8 @@
 The page is open in the person's Chrome, in a tab of ours. Its picture and sound are taken as they play and cut into
 pieces of two seconds, which the TV reads as an ordinary video, with a length and places to skip to. When it asks for a
 piece that is not there yet, the page's player is moved to that moment. The site's lock is left alone, and a
-copy-protected video gives no picture. About fifteen minutes are kept at most, and nothing once the TV is done with it.
+copy-protected video gives no picture. It plays
+faster there than on the TV, so the rest of an episode is soon at hand. Nothing is kept once the TV is done with it.
 """
 
 import base64
@@ -30,9 +31,15 @@ from .bridge import Bridge
 from .hands import Tab, click_player, press_button
 
 PIECE = 2  # seconds
-CUSHION = 5  # pieces at hand before the first is given out: they come no faster than they play
+RATE = 1.5  # how much faster than life the page plays: what it gains is the reserve for when it stumbles
+PACES = ((24000, 1001), (24, 1), (25, 1), (30000, 1001), (30, 1), (50, 1), (60000, 1001), (60, 1))
+EARLY = 41  # milliseconds by which Chrome hands over the sound before its picture
+CUSHION = 4  # pieces at hand before the first is given out
 REACH = 6  # a piece this near is waited for; for one further on, the player is moved
-AHEAD = 150  # pieces taken before the TV has come to them; then the page's player waits
+AHEAD, REST = (
+    900,
+    60,
+)  # pieces taken before the TV has come to them; then the page's player waits for so many
 BEHIND = 300  # pieces kept once the TV has had them, for skipping back
 SHORT = 0.5  # seconds left off the end: a player that comes to it may open the next page
 HOLD = 18  # seconds a request waits before it is told to ask again
@@ -41,7 +48,7 @@ AGAIN = 8  # and this long when it had been playing there, before the page is op
 SHARP = 6  # seconds more, for it to know how sharp that is
 LEFT = 60  # seconds the TV shows something else before the tab is closed
 OFF = 3600  # the same, while the TV cannot be asked
-LOST = 20  # seconds the page may fail before this gives up
+LOST = 60  # seconds the page may fail, and be opened again, before this gives up
 FUTILE = 5  # and this often its player may stop with nothing to show for it
 A_WHILE = 60  # an unused tab is spoken to this often, or the extension takes it for a forgotten one
 OLDEST = (3, 3)  # the extension that leaves a tab open for as long as it is used
@@ -70,6 +77,7 @@ class Showing:
         self.taking: subprocess.Popen | None = None
         self.runs, self.over, self.ended = 0, False, False
         self.asked, self.at_tv = time.time(), 0  # when the TV last wanted a piece, and which
+        self.full = False  # the reserve: the page's player rests until some of it is used
         self.futile = 0  # times the player stopped without having given a piece
         self.pieces = folder() / secrets.token_hex(6)
 
@@ -187,12 +195,13 @@ class Showing:
                     spoken = time.time()
                 failing = None
             except Refusal as r:
-                failing = failing or time.time()
-                if self.futile > FUTILE:
-                    failing = 0
+                if failing is None:
+                    failing = time.time()
                 with self.changed:
-                    self.move = move if self.move is None else self.move  # once more
-                if time.time() - failing > LOST:
+                    if self.move is None and (move is not None or self.taking):
+                        # Once more; and when the tab itself is gone, in a new one (begin).
+                        self.move, self.jumped = (move if move is not None else self.head), False
+                if self.futile > FUTILE or time.time() - failing > LOST:
                     journal.event("stream", f"lost the page in Chrome: {r.message}")
                     self.over = True
             except Exception as e:
@@ -222,18 +231,34 @@ class Showing:
             self.start = self.head = first
             self.ended = False
             self.empty.clear()
-        if not any(self.tab.run("record", self.frame, first * PIECE, SHORT, everywhere=True)):
+        begun = self.tab.run("record", self.frame, first * PIECE, SHORT, RATE, everywhere=True)
+        if not any(begun):
             raise Refusal("no_picture", "This video gives no picture outside its player")
         rate = "7M" if self.sharp > 720 else "4500k"  # more makes a small TV drop pictures
-        even = "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+        # Back to the speed of life. The sound was sped up with its pitch, so slowing it down undoes that exactly.
+        film = next(filter(None, begun))
+        pace = evenly(film.get("fps") or 0)
+        picture = f"settb=1/90000,setpts=PTS*{RATE},{pace}scale=trunc(iw/2)*2:trunc(ih/2)*2"
+        sound = (
+            f"adelay={EARLY}:all=1,aresample=48000,asetrate={round(48000 / RATE)},aresample=48000"
+        )
         self.taking = subprocess.Popen(
             [
                 *(tool("ffmpeg"), "-v", "error", "-i", "pipe:0", "-map", "0:v:0", "-map", "0:a:0?"),
-                *("-vf", even, "-fps_mode", "passthrough", "-c:v", "h264_videotoolbox"),
+                *(
+                    "-af",
+                    sound,
+                    "-vf",
+                    picture,
+                    "-fps_mode",
+                    "passthrough",
+                    "-c:v",
+                    "h264_videotoolbox",
+                ),
                 *("-b:v", rate, "-bf", "0", "-pix_fmt", "yuv420p"),
                 *("-force_key_frames", f"expr:gte(t,n_forced*{PIECE})"),
                 *("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"),
-                *("-output_ts_offset", str(first * PIECE), "-f", "segment"),
+                *("-output_ts_offset", f"{film['at']:.3f}", "-f", "segment"),
                 *("-segment_time", str(PIECE), "-segment_format", "mpegts"),
                 *("-segment_start_number", str(first), str(self.into / "%d.ts")),
             ],
@@ -244,8 +269,11 @@ class Showing:
 
     def take(self) -> None:
         assert self.taking and self.taking.stdin
-        wait = self.head - max(self.at_tv, self.start) > AHEAD
-        got = next(iter(self.tab.run("take", self.frame, wait, everywhere=True)), None)
+        reserve = self.head - max(self.at_tv, self.start)
+        self.full = reserve > (
+            AHEAD - REST if self.full else AHEAD
+        )  # seldom stopping, and then for a while
+        got = next(iter(self.tab.run("take", self.frame, self.full, everywhere=True)), None)
         if (
             not got or got["broken"]
         ):  # the page went on by itself, or the site changed to another quality
@@ -344,6 +372,10 @@ class Showing:
                         return (
                             None  # the TV has gone elsewhere since, and that is where the player is
                         )
+                    journal.event(
+                        "stream",
+                        f"the TV wants {clock(n * PIECE)}, the page was at {clock(self.head * PIECE)}",
+                    )
                     self.move = self.start = self.head = n
                     self.jumped = True
                     self.ended = False
@@ -353,6 +385,13 @@ class Showing:
                 waited = True
                 self.changed.wait(left)
         return None
+
+
+def evenly(fps: float) -> str:
+    """A filter that puts the pictures at the film's own pace again: Chrome hands them over by the screen's clock, a
+    little early or late. Only for a pace that films have."""
+    known = min(PACES, key=lambda p: abs(p[0] / p[1] - fps))
+    return f"fps={known[0]}/{known[1]}," if abs(known[0] / known[1] / (fps or 1) - 1) < 0.01 else ""
 
 
 def door(showing: Showing) -> type[BaseHTTPRequestHandler]:

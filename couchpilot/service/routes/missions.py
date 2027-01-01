@@ -21,13 +21,6 @@ def mission(app: App, request: Request) -> Any:
             couch.gallery.start() if on else couch.gallery.stop()
         case "night":
             couch.night.set(**{k: said.get(k) for k in ("on", "from", "to", "ceiling")})
-        case "lineup":
-            if said.get("stop"):
-                couch.lineup.stop()
-            elif "drop" in said:
-                couch.lineup.drop(int(said["drop"]))
-            else:
-                couch.lineup.go(int(said["go"]))
         case _:
             raise Refusal("invalid_value", "Mission not found")
     return {}

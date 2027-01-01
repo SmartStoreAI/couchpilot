@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from ... import settings
+from ...browser import search as site_search
 from ...catalogue import anime, covers, icons, titles
 from ...libraries import connected
 from ...refusals import Refusal
@@ -61,6 +62,25 @@ def search(app: App, request: Request) -> Any:
         mine = pool.submit(connected.search, words) if len(words) > 1 else None
         known = pool.submit(titles.titles, words)
     return {"titles": known.result(), "mine": mine.result() if mine else []}
+
+
+@get("/api/search/sites")
+def search_sites(app: App, request: Request) -> Any:
+    """The same words on every saved website. It takes some seconds, so the page asks for it by itself."""
+    words = request.query("q").strip()[:80]
+    if len(words) < 2:
+        return {"found": [], "missed": [], "sites": 0}
+    answers, slow = site_search.find(app.couch.finder, words)
+    return {
+        "found": [
+            {"title": said, "url": url, "from": a.host, "maybe": not a.hits}
+            for a in sorted(answers, key=lambda a: not a.hits)
+            for said, url in (a.hits or a.maybe)[:3]
+        ][:90],
+        "missed": [{"host": a.host, "why": a.why} for a in answers if a.why]
+        + [{"host": host, "why": "still searching"} for host in slow],
+        "sites": len(answers) + len(slow),
+    }
 
 
 @get("/api/media")

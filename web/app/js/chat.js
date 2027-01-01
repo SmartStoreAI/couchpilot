@@ -22,6 +22,7 @@ const DOING = {
   history: "Checking watch history…",
   remember: "Saving preference…",
   sleep_timer: "Setting sleep timer…",
+  lineup: "Working on your playlist…",
   WebSearch: "Searching the web…",
 };
 function inline(to, text) {
@@ -70,6 +71,17 @@ const APPS = {
 const suggested = c => ({
   name: c.title,
   about: [[c.where, c.about].filter(Boolean).join(", "), c.why].filter(Boolean).join(". "),
+  add: () =>
+    c.ready
+      ? addThis({
+          title: c.title,
+          about: c.about,
+          url: c.url,
+          file: c.file,
+          video: c.video,
+          art: c.poster,
+        })
+      : askToAdd(c.title, [APPS[c.app], c.url].filter(Boolean).join(", "))(),
   art: c.poster && (c.poster.includes(".") ? "/shot/" + c.poster : `/art/${c.poster}.jpg`),
   go: () =>
     c.ready
@@ -113,7 +125,7 @@ function draft(m, last) {
           tick();
           c.go();
         };
-        return b;
+        return addable(b, c.name, c.add);
       }),
     );
     box.append(g);

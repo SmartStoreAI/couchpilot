@@ -149,7 +149,7 @@ def in_tab(bridge: Bridge, url: str, work: Callable[[Tab], T], player: bool = Fa
         except Refusal as r:
             if r.code not in ("signed_out", "human_check") or not chrome:
                 raise
-    with Tab(bridge, url, chrome=True) as tab:
+    with bridge.chrome_turn, Tab(bridge, url, chrome=True) as tab:  # it does one thing at a time
         done = work(tab)
     bridge.in_chrome.add(site.get("host"))  # asked there first from now on, until they sign in here
     return done

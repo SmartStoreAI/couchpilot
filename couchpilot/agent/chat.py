@@ -294,6 +294,9 @@ class Answer:
                 self.chat.touch()
 
 
+NOTED, HOSTS = 8, 150  # sites he is told of with their notes, and by name alone
+
+
 def household(earlier: list | None) -> str:
     """What he knows of them. Notes and titles come from web pages, so they travel as data with the next question, not
     as part of the orders."""
@@ -305,7 +308,14 @@ def household(earlier: list | None) -> str:
         known["pays_for"] = pays_for
         known["does_not_have"] = [service for service in PAID if service not in pays_for]
     known["libraries"] = [library["name"] for library in connected.listed()]
-    known["saved_sites"] = sites()
+    every = sites()
+    # With many sites their notes would drown everything else: each comes with its page, when he opens that.
+    known["saved_sites"] = (
+        [{"host": s["host"], "note": s["note"]} for s in every]
+        if len(every) <= NOTED
+        else [s["host"] for s in every[:HOSTS]]
+    )
+    known["how_many_sites"] = len(every)
     known["watched_lately"] = [
         [h["when"][:10], h["title"], h["from"]] for h in store.read("history.json", [])[-12:]
     ]

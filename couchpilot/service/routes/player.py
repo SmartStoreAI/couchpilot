@@ -38,7 +38,7 @@ def state(app: App, request: Request) -> Any:
         "missions": {
             "captions": couch.captions.on,
             "gallery": couch.gallery.view(),
-            "lineup": couch.lineup.view(),
+            "lineup": couch.lineup.brief(),
             "night": couch.night.view(),
             "party": couch.party.on,
         },
@@ -58,7 +58,9 @@ def on_tv(app: App, tv: Any) -> dict:
     now = player.view(tv)
     after = next_page(now["page"]) if now["page"] else None
     listed = app.couch.playback.keeps_to_itself(now["page"])  # then the page has a list
-    more = bool(now["file"] or listed or (after and saved_site(after)))
+    line = app.couch.lineup
+    waiting = line.on and line.coming()
+    more = bool(waiting or now["file"] or listed or (after and saved_site(after)))
     return {**now, "muted": tv.muted(), "next": more}
 
 

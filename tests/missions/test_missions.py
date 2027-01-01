@@ -1,6 +1,6 @@
 # Copyright 2026 Kanata Juichiro | SmartFront AI. Free for personal use, not for sale: see LICENSE.md and COMMERCIAL.md.
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
-"""Captions, lineup, night and Movie Night."""
+"""Captions, night and Movie Night."""
 
 import json
 import time
@@ -161,48 +161,3 @@ class Missions(LivingRoom):
         at["position"] = 165
         c.step(c.run)
         self.assertEqual(given[2]["before"], [], "after a jump, another scene's words are no help")
-
-    def test_a_lineup_moves_on(self):
-        played = []
-        self.couch.launch = lambda app, v: played.append(v)
-        self.couch.playback.start = lambda t, u=None, f=None, **k: played.append(t)
-        line = self.couch.lineup
-        line.set(
-            "n",
-            [
-                {"title": "a", "video": "V1"},
-                {"title": "b", "file": "f"},
-                {"title": "c", "video": "V2"},
-            ],
-        )
-        s = {"state": "playing", "title": "A", "position": 5, "duration": 100, "app": "YouTube"}
-        film = {**s, "app": "Default Media Receiver", "file": "f"}
-        line.began = 0
-        line.tick(s, False)
-        self.assertEqual(played, ["V1"])
-        line.tick({**s, "title": "What YouTube chose next"}, False)
-        self.assertEqual(played, ["V1", "b"])
-        line.began = 0
-        line.tick(film, False)
-        line.tick(film, True)
-        self.assertEqual(played, ["V1", "b", "V2"])
-        line.began = 0
-        line.tick(s, False)
-        line.tick({**s, "position": 98}, False)
-        self.assertEqual((line.at, line.items), (-1, []))
-        line.set("n", [{"title": "a", "video": "V1"}, {"title": "c", "video": "V2"}])
-        played.clear()
-        line.began = 0
-        line.tick(film, False)
-        self.assertEqual((played, line.at), ([], -1), "someone put on their own film")
-        r = self.couch.tools.call(
-            "lineup",
-            {
-                "name": "n",
-                "items": [
-                    {"title": "x", "url": "https://evil.example/"},
-                    {"title": "y", "video": "https://www.youtube.com/watch?v=aaaaaaaaaaa"},
-                ],
-            },
-        )
-        self.assertTrue(r["isError"] and "At least two" in r["content"][0]["text"])

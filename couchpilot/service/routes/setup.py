@@ -84,7 +84,7 @@ def show_sites(app: App, request: Request) -> Any:
 def change_sites(app: App, request: Request) -> Any:
     said = request.said
     if said.get("add"):
-        add_site(str(said["add"]))
+        add_site(str(said["add"]))  # how it is searched is found out next (browser/search.py)
     if isinstance(said.get("services"), list):
         store.write("services.json", [name for name in PAID if name in said["services"]])
     if said.get("sign_in"):

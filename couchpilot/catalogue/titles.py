@@ -155,6 +155,31 @@ def same_work(found: dict, name: str, year: str | None, whole: bool = True) -> b
     return -1 <= off <= (60 if series else 1)  # a later year can be a later season
 
 
+NAMES = (
+    "query($q:String){Page(perPage:4){media(search:$q,type:ANIME){title{romaji english} synonyms}}}"
+)
+
+
+def other_names(words: str) -> list[str]:
+    """What else a title is called, for an anime: in Japanese letters like ours, and in English. Nothing when it is not
+    sure which one is meant, or the catalogue does not answer."""
+    wanted = bare(words)
+    try:
+        said = web.answer(ANILIST, {"query": NAMES, "variables": {"q": words}}, timeout=4)
+        shows = said["data"]["Page"]["media"]
+        for show in shows:
+            main = [n for n in (show["title"]["romaji"], show["title"]["english"]) if n]
+            if wanted in {bare(n) for n in [*main, *(show.get("synonyms") or [])]}:
+                return [n for n in main if bare(n) != wanted]
+        near = shows[0]["title"] if shows else {}
+        told = [n for n in (near.get("romaji"), near.get("english")) if n]
+        # Only the beginning of a name will do: a short word is somewhere in many.
+        sure = len(wanted) >= 6 and any(f"{bare(n)} ".startswith(f"{wanted} ") for n in told)
+        return told if sure else []
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def bare(name: str) -> str:
     """Without accents, punctuation or a leading article: Amélie is Amelie, and The Grinch is Grinch."""
     letters = unicodedata.normalize("NFKD", name.casefold().replace("&", " and "))
