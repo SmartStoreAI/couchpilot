@@ -95,6 +95,8 @@ class Missions(LivingRoom):
         def refuse(*_):
             raise refusals.Refusal("app_failed", "used up")
 
+        # Also where no AI is installed, as on GitHub's machines.
+        self.enterContext(mock.patch.object(minds, "must_be_ready", lambda: None))
         c.translate = refuse
         real, time.sleep = time.sleep, lambda s: real(0.005)
         try:
