@@ -14,7 +14,7 @@ from typing import Any
 
 from .. import settings
 from ..refusals import Refusal
-from .tv import PLAYER, Snapshot, Source, container, rejected, stream_type
+from .tv import PLAYER, Snapshot, Source, open_on, rejected
 
 MEDIA_NAMESPACE = "urn:x-cast:com.google.cast.media"
 PLAYER_APP = "CC1AD845"  # Google's own player, as the Cast protocol names it
@@ -150,15 +150,7 @@ class CastTV:
         self.mc.register_status_listener(Listener())
         try:
             self.open_player()
-            self.mc.play_media(
-                urls["video"],
-                urls["type"],
-                title=src["title"],
-                current_time=src["at"] or None,
-                stream_type=stream_type(src),
-                subtitles=urls["subs"],
-                media_info=container(src),
-            )
+            open_on(self.mc, src, urls, src["at"])
             deadline = time.time() + LOADING
             while time.time() < deadline:
                 s = self.mc.status
@@ -203,7 +195,7 @@ class CastTV:
             "volume": lambda: self.cc.set_volume(value / 100),
             "mute": lambda: self.cc.set_volume_muted(value),
             "subs": lambda: (
-                self.mc.enable_subtitle(1) if value == "on" else self.mc.disable_subtitle()
+                self.mc.disable_subtitle() if value is None else self.mc.enable_subtitle(value + 1)
             ),
         }
         actions[action]()

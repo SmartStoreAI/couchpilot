@@ -2,7 +2,7 @@
 
 **We don't collect your data.** No account, ads, tracking or analytics.
 
-Last updated: December 27, 2026
+Last updated: January 1, 2027
 
 ## Stored on your Mac
 
@@ -11,7 +11,8 @@ Last updated: December 27, 2026
 - Settings, saved websites and playlists
 - Paired devices
 - Media server sign-ins
-- For sites that play only in their own player: up to 40 minutes of the video, deleted when it leaves the TV
+- For sites that play only in their own player: up to an hour of the video, and the next episode, deleted 30 minutes after it leaves the TV
+- Subtitles of videos from websites, deleted after two days
 
 Location: `~/.local/state/tv`. Speech recognition runs on your Mac. Audio is never uploaded.
 

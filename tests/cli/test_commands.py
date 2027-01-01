@@ -23,6 +23,8 @@ class Results(Command):
             "duration",
             "volume",
             "subs",
+            "tracks",
+            "track",
             "app",
             "rev",
         ]

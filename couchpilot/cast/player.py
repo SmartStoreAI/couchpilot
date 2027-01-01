@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from .. import journal, settings, store
 from ..refusals import Refusal
-from ..videos import files, probe, progress, subtitles
+from ..videos import files, probe, progress, subtitles, tracks
 from ..videos.episodes import next_episode
 from ..words import UNSAFE, clock, note
 from . import devices, streams
@@ -41,12 +41,15 @@ class State(TypedDict):
     duration: int | None
     volume: int
     subs: bool
+    tracks: list[str]  # the languages its subtitles come in
+    track: str | None  # the one that is shown
     app: str | None
     rev: str
 
 
 def current() -> dict:
-    """What was started from here last: {url, file, page, title, subs, subs_text}, and `stopped` once it was."""
+    """What was started from here last: {url, file, page, title, subs, subs_text, tracks, track}, and `stopped` once it
+    was."""
     return store.read("current.json", {})
 
 
@@ -64,9 +67,32 @@ def view(tv: TV) -> State:
         "duration": s["duration"],
         "volume": s["volume"],
         "subs": bool(ours.get("subs")),
+        "tracks": [t["label"] for t in ours.get("tracks") or []],
+        "track": shown_of(ours),
         "app": s["app"],
         "rev": s["rev"],
     }
+
+
+def shown_of(ours: dict) -> str | None:
+    at = ours.get("track")
+    return ours["tracks"][at]["label"] if at is not None and ours.get("tracks") else None
+
+
+def which_track(said: str, ours: dict) -> int | None:
+    """on, off or a language, as the track's place."""
+    if said == "off":
+        return None
+    if said == "on":
+        return ours["track"] if ours.get("track") is not None else ours.get("last_track", 0)
+    labels = [t["label"].lower() for t in ours["tracks"]]
+    want = (tracks.CODES.get(said.lower()) or said).lower()
+    for fits in (lambda label: label == said.lower(), lambda label: label.startswith(want)):
+        if (at := next((n for n, label in enumerate(labels) if fits(label)), None)) is not None:
+            return at
+    there = ", ".join(t["label"] for t in ours["tracks"])
+    problem = f"no subtitles in {UNSAFE.sub('', said)[:40]}"
+    raise Refusal("invalid_value", problem, f"There is: {there}.", ["tv subs on", "tv subs off"])
 
 
 class Turn:
@@ -122,6 +148,14 @@ def prepare(what: Path | str, opts: dict, stream: Stream | None = None) -> Sourc
         )
     video = what if isinstance(what, Path) else None
     src["subs"] = stream.get("words") or subtitles.find_subs(opts.get("subs", "auto"), video)
+    if src["subs"]:
+        src["tracks"] = [{"label": "Subtitles", "lang": None, "file": src["subs"]}]
+    elif video or opts.get("subs") == "off":
+        src["tracks"] = []
+    else:  # what the page had, or else the stream's own
+        kept = [t for t in stream.get("tracks") or [] if Path(t["file"]).is_file()]
+        src["tracks"] = kept or tracks.ready(src.get("captions") or [], src["headers"])
+        src["subs"] = src["tracks"][0]["file"] if src["tracks"] else None
     src["once"] = bool(opts.get("once"))
     return src
 
@@ -164,7 +198,11 @@ def plan(name: str, opts: dict, arg: Any, before: State, src: Source | None) -> 
             back = f"tv volume {before['volume']}"
             return Plan(after, name, arg, back, same=before["volume"] == arg)
         case "subs":
-            return Plan(after, name, arg, undo=f"tv subs {'off' if arg == 'on' else 'on'}")
+            ours = current()
+            at, was = which_track(arg, ours), shown_of(ours)
+            after["track"] = shown_of({**ours, "track": at})
+            back = f"tv subs {shlex.quote(was) if was else 'off'}"
+            return Plan(after, name, at, back, same=at == ours.get("track"))
         case "seek":
             return plan_seek(arg, before)
         case _:
@@ -306,12 +344,16 @@ def start(tv: TV, src: Source, keeper: Any = None) -> None:
             "title": src["title"],
             "subs": src["subs"],
             "subs_text": text,
+            "tracks": src["tracks"],
+            "track": 0 if src["tracks"] else None,
         },
     )
 
 
 def carry_out(tv: TV, name: str, todo: Plan) -> None:
     """Tell the TV, and wait until it is so."""
+    if name == "subs":
+        return show_track(tv, todo.value)
     if name == "stop":  # so that nobody takes this for a fault
         journal.event("player", "stopped by request")
         if current():
@@ -336,10 +378,21 @@ def carry_out(tv: TV, name: str, todo: Plan) -> None:
         ) from e
 
 
+def show_track(tv: TV, at: int | None) -> None:
+    """The TV does not say which it shows, so that is kept here."""
+    tv.do("subs", at)
+    ours = current()
+    last = ours.get("track") if ours.get("track") is not None else ours.get("last_track", 0)
+    ours |= {"track": at, "last_track": last if at is None else at}
+    if at is not None and len(ours["tracks"]) > 1:
+        ours["subs_text"] = ours["tracks"][at]["file"]
+        if lang := ours["tracks"][at]["lang"]:
+            store.write("words.json", {"lang": lang})  # from now on this one first
+    store.write("current.json", ours)
+
+
 def settled(now: State, todo: Plan) -> bool:
     if todo.action == "volume":
         return now["volume"] == todo.value
-    if todo.action == "subs":
-        return True  # the TV does not say
     there = todo.action != "seek" or abs((now["position"] or 0) - todo.value) < 6
     return now["state"] == todo.after["state"] and there

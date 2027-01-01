@@ -4,11 +4,13 @@
 
 import base64
 import subprocess
+import tempfile
 import threading
 import time
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 from unittest import mock
 
 from couchpilot.browser import showing
@@ -34,9 +36,14 @@ class PretendChrome:
         self.moves: list = []
         self.left = b""
         self.plays, self.extension = not broken, "3.3.0"
+        self.closed = False
 
     def __call__(self, op, timeout=45, **job):
         self.moves.append((op, job.get("name"), job.get("args")))
+        if op in ("open", "close"):
+            self.closed = op == "close"
+        if op == "run" and self.closed:
+            raise Refusal("browser_away", "That tab is gone")
         if op == "open":
             return {"tab": 1, "url": job["url"], "title": "t"}
         return {"results": [x for x in [self.answer(job)] if x is not None]} if op == "run" else {}
@@ -167,28 +174,115 @@ class Shown(LivingRoom):
         self.assertEqual(self.changed[-1][1], stream["url"])
         self.assertNotIn(PAGE, self.couch.playback.streams, "it is not there any more later")
 
-    def test_the_one_that_plays_stays_until_the_next_has_taken_its_place(self):
-        playback, made = self.couch.playback, []
+    def pretend_showings(self):
+        """Showings that open at once, without a page or a thread behind them."""
+        made = []
 
         def pretend_open(shown):
             made.append(shown)
             ready = {"kind": "hls", "type": "x", "duration": 40, "tape": True}
-            return {
-                "url": "http://127.0.0.1:1/x",
-                "headers": {},
-                "title": "t",
-                "page": PAGE,
-                "found": ready,
-            }
+            about = {"title": "t", "page": shown.url, "found": ready}
+            shown.stream = {"url": "http://127.0.0.1:1/x", "headers": {}, **about}
+            shown.count = 20
+            return shown.stream
 
-        with mock.patch.object(showing.Showing, "open", pretend_open):
-            playback.play_seen(PAGE, None, 0)
-            with self.assertRaises(Refusal):  # canceled just before it reached the TV
-                playback.put_on(playback.show(PAGE), None, 0, wanted=lambda: False)
-            self.assertEqual([s.over for s in made], [False, True])
-            playback.play_seen(PAGE, None, 0)
+        self.enterContext(mock.patch.object(showing.Showing, "open", pretend_open))
+        return made
+
+    def test_the_one_that_plays_stays_until_the_next_has_taken_its_place(self):
+        playback, made = self.couch.playback, self.pretend_showings()
+        on = {"state": "playing", "page": PAGE, "position": 100}
+        self.enterContext(mock.patch.object(self.couch, "state", lambda *_: on))
+        playback.play_seen(PAGE, None, 0)
+        with self.assertRaises(Refusal):  # canceled just before it reached the TV
+            playback.put_on(playback.show(PAGE), None, 0, wanted=lambda: False)
+        self.assertEqual([s.over for s in made], [False, True])
+        playback.play_seen(PAGE, None, 0)
         self.assertEqual([s.over for s in made], [True, True, False])
         self.assertIs(playback.showing, made[2])
+
+    def test_going_back_to_what_was_on_opens_nothing_new(self):
+        playback, made = self.couch.playback, self.pretend_showings()
+        other = PAGE.replace("01-70", "02-93")
+        for page in (PAGE, other, PAGE):
+            playback.play_seen(page, None, 0)
+        self.assertEqual([s.url for s in made], [PAGE, other])
+        self.assertEqual([s.over for s in made], [False, False])
+        self.assertIs(playback.showing, made[0])
+        for n in range(3, 7):
+            playback.play_seen(f"{PAGE}?{n}", None, 0)
+        self.assertEqual([s.over for s in made], [True, True, False, False, False, False])
+
+    def test_the_next_episode_is_made_ready_once_this_one_is_here(self):
+        playback, made = self.couch.playback, self.pretend_showings()
+        after = PAGE.replace("01-70", "02-93")
+        playback.play_seen(PAGE, None, 0)
+        self.couch.bridge.chrome.answers = lambda _: True
+        on = {"state": "playing", "page": PAGE, "position": 100}
+        self.enterContext(mock.patch.object(self.couch, "state", lambda *_: on))
+        self.assertIsNone(playback.page_to_prepare(), "first the rest of what is on")
+        made[0].ready = dict.fromkeys(range(20), None)
+        self.assertEqual(playback.page_to_prepare(), PAGE)
+        with mock.patch.object(playback, "neighbour", lambda _: after):
+            self.assertFalse(playback.prepare(PAGE))
+        self.assertEqual((made[1].url, made[1].move, made[1].wanted()), (after, 0, True))
+        self.assertIs(playback.coming, None, "it is not on its way to the TV yet")
+        playback.show(after)
+        self.assertEqual(len(made), 2, "and then it is there")
+        on["page"] = "https://shows.example/other"
+        self.assertFalse(made[1].wanted())
+
+    def test_it_sleeps_when_the_tv_has_left_and_is_deleted_later(self):
+        chrome, on = PretendChrome(), [True]
+        self.couch.bridge.call = chrome
+        shown = showing.Showing(self.couch.bridge, PAGE, lambda: on[0])
+        self.addCleanup(lambda: setattr(shown, "over", True))
+        base = shown.open()["url"].rsplit("/", 1)[0]
+        self.get(f"{base}/2.ts")
+        with mock.patch.multiple(showing, LEFT=1, KEPT=9):
+            on[0] = False
+            self.wait_until(lambda: shown.asleep, 9)
+            self.assertEqual(chrome.moves[-1][0], "close")
+            opened = [m[0] for m in chrome.moves].count("open")
+            self.assertEqual(self.get(f"{base}/2.ts")[:1], b"G", "it is still here")
+            self.assertEqual([m[0] for m in chrome.moves].count("open"), opened)
+            self.wait_until(lambda: not shown.pieces.exists(), 20)
+
+    def wait_until(self, so, seconds):
+        end = time.time() + seconds
+        while not so() and time.time() < end:
+            time.sleep(0.05)
+        self.assertTrue(so())
+
+    def test_sound_that_stops_is_taken_again(self):
+        for comes_back in (True, False):
+            chrome = PretendChrome()
+            shown, stream = self.open(chrome)
+            base = stream["url"].rsplit("/", 1)[0]
+            shown.sounded = lambda n, run, back=comes_back: n < 6 or (run > 1 and back)
+            deaf = mock.patch.object(
+                showing,
+                "sounds",
+                lambda p, s=shown: s.sounded(int(p.stem), int(p.parent.name)),
+            )
+            with deaf:
+                for n in range(18):
+                    self.assertEqual(self.get(f"{base}/{n}.ts")[:1], b"G")
+            self.assertEqual(
+                [m[2][1] for m in chrome.moves if m[1] == "record"], [0, 12], "once, from there"
+            )
+            self.assertEqual([m[0] for m in chrome.moves].count("open"), 2, "in a page of its own")
+            shown.over = True
+            self.wait_until(lambda s=shown: not s.pieces.exists(), 10)
+
+    def test_a_piece_without_sound_is_known(self):
+        tone = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-c:a", "aac", "-t"]
+        picture = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=24:d=2"]
+        with tempfile.TemporaryDirectory() as there:
+            for seconds, has in (("2", True), ("0.1", False)):
+                piece = Path(there) / f"{seconds}.ts"
+                subprocess.run([*picture, *tone, seconds, str(piece)], check=True)
+                self.assertEqual(showing.sounds(piece), has)
 
     def test_back_again_after_the_end_and_when_the_tab_is_gone(self):
         chrome = PretendChrome()

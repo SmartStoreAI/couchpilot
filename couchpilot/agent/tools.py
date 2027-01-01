@@ -72,7 +72,9 @@ TOOLS = [
         action=text(
             "What to do", enum=["pause", "resume", "stop", "next", "seek", "volume", "subs"]
         ),
-        value=text("seek: 5:00, +30 or -30. volume: 0 to 100. subs: on or off."),
+        value=text(
+            "seek: 5:00, +30 or -30. volume: 0 to 100. subs: on, off, or a language such as Spanish."
+        ),
     ),
     tool(
         "find",
@@ -129,8 +131,8 @@ TOOLS = [
             "items": {"type": "string"},
             "maxItems": 4,
             "description": (
-                "Buttons to press on the page first, in order, by their words: a server, a "
-                "language. Only if a first try failed and listed them."
+                "What to press on the page first, in order, by its words: a cover over the "
+                "player, a server, a language. Only if a first try failed and listed them."
             ),
         },
     ),

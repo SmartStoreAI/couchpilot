@@ -24,6 +24,7 @@ from .cast.tv import Source, Stream
 from .libraries import connected
 from .libraries.common import is_ref
 from .refusals import Refusal
+from .videos import tracks
 from .videos.episodes import next_episode
 from .words import UNSAFE, complain
 
@@ -66,6 +67,8 @@ class Playback:
         ] = {}  # hosts that give it to nobody else, and when they last did so
         self.showing: Showing | None = None  # what plays in Chrome for the TV
         self.coming: Showing | None = None  # and what is to take its place
+        self.shown: list[Showing] = []  # these, the next one, and what was on just before
+        self.following: dict[str, str] = {}  # by page: the next one, which is being made ready
         shutil.rmtree(folder(), ignore_errors=True)  # what a restart left
 
     def allowed(self, url: str) -> dict:
@@ -197,7 +200,8 @@ class Playback:
                 return self.show(url, choose or ())
             except Refusal as why:
                 raise (why if r.code == "own_player" else r) from why
-        stream = {**best, "title": page.get("title"), "page": at}
+        words = tracks.ready(page.get("words") or [])
+        stream = {**best, "title": page.get("title"), "page": at, "tracks": words}
         self.keep_stream(url, stream)
         return stream
 
@@ -209,17 +213,37 @@ class Playback:
     def show(self, url: str, choose: Iterable[str] = ()) -> Stream:
         """The page's own player, in the person's Chrome, with what it shows on its way to the TV. What is on stays on
         until this has taken its place."""
+        self.coming = self.showing_of(url, choose)
+        return self.coming.stream
+
+    def showing_of(self, url: str, choose: Iterable[str] = ()) -> Showing:
+        """One that is still here from a little while ago, or was made ready. Who starts what is on already wants it
+        afresh."""
+
+        def page_on() -> str | None:
+            return self.couch.state()["page"]
 
         def wanted() -> bool:
-            return self.couch.state()["page"] == url
+            page = page_on()
+            return page is not None and url in (page, self.following.get(page))
 
         with self.browsing:
+            self.shown = [s for s in self.shown if not s.over]
+            try:
+                again = self.showing if page_on() == url else None
+            except Refusal:
+                again = None
+            for s in self.shown:
+                if s.url == url and s.choose == list(choose) and s is not again:
+                    s.asked = time.time()
+                    return s
             showing = Showing(self.couch.bridge, url, wanted, choose)
-            stream = showing.open()
-        if self.coming:
-            self.coming.over = True
-        self.coming = showing
-        return stream
+            showing.stream = showing.open()
+            self.shown.append(showing)
+            spare = [s for s in self.shown[:-1] if s not in (self.showing, self.coming)]
+            for s in spare[:-2]:  # each may hold a gigabyte or two
+                s.over = True
+        return showing
 
     def best(self, streams: list[dict]) -> Stream:
         """The film among a page's streams: not an advert, a preview or one quality of it."""
@@ -248,12 +272,12 @@ class Playback:
         try:
             done = self.load(stream, *args, **more)
         except BaseException:
-            if coming:
-                coming.over = True
+            if coming and self.showing and coming is not self.showing:
+                coming.over |= coming.url == self.showing.url
             raise
         if coming:
-            if self.showing:
-                self.showing.over = True
+            if self.showing and coming is not self.showing:
+                self.showing.over |= coming.url == self.showing.url
             self.showing = coming
             self.own_player[urlsplit(coming.url).hostname] = time.time()
         return done
@@ -272,7 +296,7 @@ class Playback:
         if if_rev and self.couch.elsewhere():
             raise Refusal("nothing_playing", "Something else is playing on the TV now")
         title = UNSAFE.sub("", title or stream["title"] or "")[:200]
-        known = ("headers", "page", "duration", "words", "found")
+        known = ("headers", "page", "duration", "words", "tracks", "found")
         going_on = {"title": title, **{k: stream[k] for k in known if k in stream}}
         warm = self.warm.pop(stream["page"], None)
         if warm and warm["keeper"][0].poll() is None and at == 0:
@@ -378,6 +402,11 @@ class Playback:
     def prepare(self, page: str, want: int = AHEAD) -> bool:
         """Find the next episode's video early, while Chrome is there to do it: later the Mac may be locked. False when
         enough are ready."""
+        if self.keeps_to_itself(page):
+            after = self.following[page] = self.neighbour(page)
+            self.showing_of(after).get_ahead()
+            journal.event("next", f"getting {after.rstrip('/').rsplit('/', 1)[-1]} ready in Chrome")
+            return False
         ready = self.prepared(page)
         if ready >= want:
             return False
@@ -433,10 +462,12 @@ class Playback:
         page = s["page"]
         if s["state"] != "playing" or not page or not saved_site(page):
             return None
-        if self.keeps_to_itself(page):
-            return None  # its episodes are opened when they are wanted
         if (s["position"] or 0) < 45 or self.couch.chat.busy:
             return None
+        if self.keeps_to_itself(page):  # one at a time: first the rest of what is on
+            on = self.showing
+            here = on and on.url == page and not on.over and on.missing() is None
+            return page if here and self.couch.bridge.chrome.answers(45) else None
         return page if is_ref(page) or self.couch.bridge.answers(45) else None
 
 

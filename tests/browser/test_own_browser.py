@@ -19,6 +19,7 @@ from unittest import mock
 from couchpilot import settings
 from couchpilot.browser import adverts, hands, sites
 from couchpilot.refusals import Refusal
+from couchpilot.videos import tracks
 from tests.support import BASE, Phone
 
 LOGIN = '<title>Sign in</title><form><input type="email"><input type="password"></form>'
@@ -41,6 +42,20 @@ if(event.key==='Enter') out.append(' return pressed ')"></form><p id="out"></p><
 for (const [n, e] of [['news', document.forms[0][0]], ['runtime', document.querySelector('[name=runtime]')],
 ['user', user], ['search', q]]) e.addEventListener('input', () => out.append(' ' + n + ': ' + e.value + ' '))
 </script>"""
+# Lets everyone in after a moment; and then its player is only there once its cover has been pressed.
+MOMENT = """<title>Just a moment...</title><script>setTimeout(() => location.replace('/covered'), 3000)</script>"""
+COVERED = """<title>Episode 1</title><iframe id="f" width="640" height="360"></iframe>
+<div class="click-to-load" style="position:absolute;left:0;top:0;width:640px;height:360px"
+onclick="this.remove(); f.src='/frame'">Click to load</div>"""
+# The same under a name nobody knows: all that tells is the hand the mouse turns into there.
+WRAPPED = """<title>Episode 1</title><iframe id="f" width="640" height="360"></iframe><button>Sub</button>
+<div id="w" style="position:absolute;left:0;top:0;width:640px;height:360px;cursor:pointer">
+<span>Show the film</span></div><div id="d" style="cursor:pointer">Delete my account</div>
+<script>w.addEventListener('click', () => { w.remove(); f.src = '/frame'; })</script>"""
+# Its subtitles are files of their own: one is named in the page, and its script fetches the other.
+SUBTITLED = """<title>Episode 1</title><video><track kind="subtitles" srclang="en" label="English" src="/words/1">
+<track kind="metadata" src="/words/sprites.vtt"></video><script>
+fetch('/words/vie-2.srt').then(() => fetch('/stream?token=1'))</script>"""
 ADVERTS = """<title>Episode 1</title><script src="/ads/pop.js"></script><p class="advert">Buy this</p><p>Some words.</p>"""
 
 
@@ -71,6 +86,13 @@ class Site(BaseHTTPRequestHandler):
             body = TEASER
         elif self.path in ("/", "/guarded") and Site.guarded:
             body = PLAYER if "person=1" in (self.headers.get("Cookie") or "") else CHECK
+        elif self.path in ("/moment", "/covered", "/wrapped"):
+            body = {"/moment": MOMENT, "/covered": COVERED, "/wrapped": WRAPPED}[self.path]
+        elif self.path == "/subtitled":
+            body = SUBTITLED
+        elif self.path.startswith("/words/"):
+            kind, line = "text/plain", "00:00:01,000 --> 00:00:02,000"
+            body = f"WEBVTT\n\n{line}\n{self.path}\n"
         elif self.path == "/boxes":
             body = BOXES
         elif self.path == "/stubborn":  # no adverts, no film
@@ -161,10 +183,29 @@ class OwnBrowser(Phone):
             hands.read(self.bridge, self.at + "/watch-1")
         self.assertEqual(no.exception.code, "signed_out")
 
+    def test_a_player_behind_a_cover_after_a_moments_wait(self):
+        page = hands.play(self.bridge, self.at + "/moment")
+        self.assertEqual((page["title"], len(page["streams"])), ("Episode 1", 1))
+
+    def test_subtitles_that_are_files_of_their_own(self):
+        words = hands.play(self.bridge, self.at + "/subtitled")["words"]
+        made = tracks.ready(words)
+        self.assertEqual([t["label"] for t in made], ["English", "Vietnamese"])
+        self.assertIn("/words/1", Path(made[0]["file"]).read_text())
+        # What the page does not hand over, such as a very long one, the Mac asks for; but never at home for a page.
+        self.assertTrue(all(w["text"] for w in words))
+
+    def test_a_cover_nobody_knows_is_named_and_can_be_pressed(self):
+        with hands.Tab(self.bridge, self.at + "/wrapped") as tab:
+            named = tab.buttons()
+        self.assertIn('<page>"Show the film", "Sub"</page>', named)
+        page = hands.play(self.bridge, self.at + "/wrapped", ["Show the film"])
+        self.assertEqual(len(page["streams"]), 1)
+
     def test_a_check_for_a_person_is_shown_to_the_person(self):
         """Not passed by us, and not left in a page that nobody sees: the person sees it, on the Mac and on their phone,
         and presses there themselves. The window closes once the site is satisfied."""
-        with mock.patch.object(Site, "guarded", True):
+        with mock.patch.object(Site, "guarded", True), mock.patch.object(hands, "PASSES", 1):
             page = self.at + "/guarded"
             for work in (hands.read, hands.play):
                 with self.assertRaises(Refusal) as no:

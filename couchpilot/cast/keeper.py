@@ -17,16 +17,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from .. import journal
+from .. import journal, store
 from ..settings import ROOT
-from ..videos import progress, subtitles
+from ..videos import progress, subtitles, tracks
 from ..videos.episodes import next_episode
 from ..videos.files import MIME
 from ..words import clock
 from . import file_server
 from .google_cast import quiet_library
 from .relay import Relay
-from .tv import Source, container, stream_type
+from .tv import Source, open_on
 
 CAST_PORT = 8009
 SETTLING = 60  # the first minute is for loading: nothing said by the TV then means it has moved on
@@ -71,12 +71,16 @@ def serve(src: Source) -> tuple[file_server.Server, Relay | None, dict]:
         relay = Relay(base, src["url"], src["headers"], tape=bool(src.get("tape")))
         kind = src["type"]
         path = relay.path("p" if src["kind"] == "hls" else "f", src["url"])
-    if src.get("subs"):
-        files[base + "subs.vtt"] = (subtitles.to_vtt(src["subs"], src.get("file")), "text/vtt")
+    subs = []
+    for n, track in enumerate(src.get("tracks") or []):
+        name = f"{base}subs-{n}.vtt"
+        files[name] = (subtitles.to_vtt(track["file"], src.get("file")), "text/vtt")
+        code = tracks.code_of(track["lang"])
+        subs.append({"url": name, "label": track["label"], "lang": code})
     server = file_server.make_server(src["ip"], src["tv"], files, relay)
     at = f"http://{src['ip']}:{server.server_port}"
-    subs = f"{at}{base}subs.vtt" if src.get("subs") else None
-    return server, relay, {"video": at + path, "type": kind, "subs": subs}
+    offer = {"video": at + path, "type": kind, "subs": [{**s, "url": at + s["url"]} for s in subs]}
+    return server, relay, offer
 
 
 class Vigil:
@@ -168,15 +172,9 @@ class Vigil:
             "mended", f"{broke} at {clock(self.at)}: opened again, time {len(self.mended)}"
         )
         try:
-            self.cast.media_controller.play_media(
-                self.offer["video"],
-                self.offer["type"],
-                title=self.src["title"],
-                current_time=self.at or None,
-                stream_type=stream_type(self.src),
-                subtitles=self.offer["subs"],
-                media_info=container(self.src),
-            )
+            track = store.read("current.json", {}).get("track")  # they may have switched since
+            on = [] if track is None else [track + 1]
+            open_on(self.cast.media_controller, self.src, self.offer, self.at, on)
         except Exception as e:
             journal.event("mended", f"that failed: {type(e).__name__}")
 

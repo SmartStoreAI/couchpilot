@@ -103,7 +103,7 @@ TREE: dict[str, Any] = {
             "when": "Read it before replacing something another person may be watching.",
             "prints": (
                 "`key: value` lines: state, title, file (or page, for web video), position, "
-                "duration, volume, subs, app, rev"
+                "duration, volume, subs, tracks, track, app, rev"
             ),
             "fails": ["no_tv_chosen", "tv_unreachable"],
             "examples": ["tv status", "tv status --json"],
@@ -255,21 +255,20 @@ TREE: dict[str, Any] = {
         {
             "path": "subs",
             "mutates": True,
-            "summary": "Show or hide the subtitles the video was started with.",
+            "summary": "Show or hide the subtitles the video came with, or switch their language.",
             "prints": CHANGE_PRINTS,
             "effects": ["updated"],
             "fails": ["nothing_playing", "no_subtitles", *CHANGE_FAILS],
             "args": [
                 {
-                    "name": "switch",
-                    "type": "enum",
-                    "values": ["on", "off"],
+                    "name": "which",
+                    "type": "track",
                     "required": True,
-                    "help": "on or off",
+                    "help": "on, off, or a language that `tv status` lists under tracks",
                 }
             ],
             "flags": [IF_REV, DRY],
-            "examples": ["tv subs off", "tv subs on --json"],
+            "examples": ["tv subs off", "tv subs Spanish --json"],
         },
         {
             "path": "volume",

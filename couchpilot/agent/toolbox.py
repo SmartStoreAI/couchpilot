@@ -250,7 +250,16 @@ class Toolbox:
             if soft
             else ""
         )
-        return self.couch.context(done["tv"]) + ". Now on the TV." + about
+        return (
+            self.couch.context(done["tv"]) + ". Now on the TV." + about + self.subtitled(done["tv"])
+        )
+
+    def subtitled(self, tv: dict) -> str:
+        if not tv.get("tracks"):
+            return " No subtitles of its own: they are in the picture, or there are none (`look` shows which)."
+        others = ", ".join(plain(t) for t in tv["tracks"] if t != tv["track"])
+        also = f"; also {others}" if others else ""
+        return f" Subtitles: {plain(tv['track'] or 'off')}{also}."
 
     def sleep_timer(self, minutes: float) -> str:
         self.couch.timer.set(minutes)

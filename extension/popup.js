@@ -152,6 +152,34 @@ const main = (text, go) => {
   $("found").append(b);
 };
 
+// The subtitles the page has as files of their own, as far as they fit in one message; the Mac fetches the rest.
+const words = async () => {
+  const target = { tabId: tab.id, allFrames: true };
+  let room = 250000;
+  try {
+    await chrome.scripting.executeScript({ target, files: ["hands.js"] });
+    const found = (
+      await chrome.scripting.executeScript({ target, func: () => couchHands.words() })
+    ).flatMap(x => x.result || []);
+    const texts = await Promise.all(
+      found.map(one =>
+        chrome.scripting
+          .executeScript({
+            target,
+            func: (frame, url) => couchHands.text(frame, url),
+            args: [one.frame, one.url],
+          })
+          .then(r => r.map(x => x.result).find(Boolean)),
+      ),
+    );
+    return found.map((one, n) => {
+      const fits = texts[n] && (room -= texts[n].length) > 0;
+      return fits ? { ...one, text: texts[n] } : one;
+    });
+  } catch {
+    return [];
+  }
+};
 // For a video whose address is not to be had, the Mac opens the page itself and plays it for the TV.
 const byPage = () => api("/api/page", { url: tab.url, title: tab.title, at: video?.at });
 const playPage = () => {
@@ -245,8 +273,9 @@ if (APPS.test(host) && (!/amazon/.test(host) || tab.url.includes("/video/"))) {
       [s.live ? "Live" : s.duration ? clock(s.duration) : "", s.height ? s.height + "p" : ""]
         .filter(Boolean)
         .join(" · ");
-    const play = (s, main) => () =>
+    const play = (s, main) => async () =>
       api("/api/stream", {
+        words: await words(),
         url: s.url,
         headers: s.headers,
         title: tab.title,

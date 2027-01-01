@@ -67,6 +67,12 @@ Some sites play only in their own player. CouchPilot then opens the page in a se
 
 Netflix, Disney+ and other protected services play only in their TV apps.
 
+### Subtitles
+
+When a video comes with subtitles, in Plex or Jellyfin, beside a file on your Mac or on a website, they start with it. Tap **CC** on what is playing to turn them off. Videos from websites often have several languages: tap **CC** to choose one, or ask Spudnik. Your choice is used for the next videos too.
+
+Some websites have the subtitles in the picture. Those can't be changed. For a video without any, use **Live Captions** in Missions.
+
 ### Playlist
 
 Open it with the playlist button on what is playing. It holds videos from websites, YouTube, your media libraries and your Mac.

@@ -11,6 +11,7 @@ from urllib.parse import urljoin, urlsplit
 
 from .. import net
 from ..refusals import Refusal
+from ..videos import tracks
 from ..videos.files import MIME
 
 PLAYLIST_LIMIT = 3_000_000
@@ -126,6 +127,7 @@ def inspect_stream(url: str, headers: dict) -> dict:
         "live": live,
         "fmp4": "#EXT-X-MAP" in text,
         "parts": parts,
+        "captions": tracks.in_playlist(heads, top.url),
     }
 
 

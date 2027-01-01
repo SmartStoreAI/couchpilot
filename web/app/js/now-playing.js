@@ -5,7 +5,6 @@ const active = () => ["playing", "paused", "buffering"].includes(now.state);
 const fill = r => r.style.setProperty("--p", (r.max > 0 ? (r.value / r.max) * 100 : 0) + "%");
 function draw(s) {
   const changed = s.file !== now.file || s.state !== now.state;
-  if (s.rev !== now.rev) subsOn = true;
   now = { ...now, ...s };
   $("now").hidden = decked || !active() || here === "setup" || here === "search";
   $("now").classList.toggle("slim", here !== "remote");
@@ -14,8 +13,16 @@ function draw(s) {
   if ($("about").open) active() ? about() : $("about").close();
   explains();
   $("subs").hidden = !s.subs;
-  $("subs").classList.toggle("off", !subsOn);
-  $("subs").setAttribute("aria-label", subsOn ? "Hide subtitles" : "Show Subtitles");
+  $("subs").classList.toggle("off", !s.track);
+  const several = s.tracks?.length > 1;
+  $("subs").setAttribute(
+    "aria-label",
+    several ? "Subtitles" : s.track ? "Hide Subtitles" : "Show Subtitles",
+  );
+  several
+    ? $("subs").setAttribute("aria-haspopup", "dialog")
+    : $("subs").removeAttribute("aria-haspopup");
+  if ($("words").open) several ? languages() : $("words").close();
   $("next").disabled = !now.next;
   for (const b of [$("toggle"), $("small")]) {
     b.setAttribute("aria-label", s.state === "paused" ? "Play" : "Pause");
@@ -52,22 +59,40 @@ async function act(path, body, wait) {
   }
 }
 async function run(...args) {
-  if (
-    (await act(
-      "/api/do",
-      { args },
-      args[0] === "play" ? "Starting on TV…" : args[0] === "next" ? "Loading next episode…" : "",
-    )) &&
-    args[0] === "subs"
-  ) {
-    subsOn = args[1] === "on";
-    draw(now);
-  }
+  await act(
+    "/api/do",
+    { args },
+    args[0] === "play" ? "Starting on TV…" : args[0] === "next" ? "Loading next episode…" : "",
+  );
   if (["play", "stop", "next"].includes(args[0])) {
     load();
     setTimeout(stock, 1500);
   }
 }
+// The languages its subtitles come in. One more press on a language, and they are off.
+function languages() {
+  const rows = ["Off", ...now.tracks],
+    on = now.track || "Off",
+    list = $("wordslist");
+  if (list.dataset.rows !== rows.join("|")) {
+    list.dataset.rows = rows.join("|");
+    list.replaceChildren(
+      ...rows.map(name => {
+        const b = document.createElement("button");
+        b.textContent = name;
+        b.setAttribute("role", "radio");
+        b.onclick = () => run("subs", name === "Off" ? "off" : name);
+        return b;
+      }),
+    );
+  }
+  for (const b of list.children) b.setAttribute("aria-checked", b.textContent === on);
+}
+$("wordsclose").onclick = () => $("words").close();
+$("words").onclick = e => {
+  if (e.target === $("words") && e.clientY < $("words").getBoundingClientRect().top)
+    $("words").close();
+};
 const NAMES = {
   "com.netflix.ninja": "Netflix",
   "com.google.android.youtube.tv": "YouTube",

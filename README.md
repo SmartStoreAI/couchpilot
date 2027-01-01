@@ -14,6 +14,7 @@
 - **Playlist:** videos from websites, YouTube, your libraries and your Mac in one list. Reorder, shuffle, repeat and save.
 - **Ad blocking:** on the websites Spudnik opens for you.
 - **Phone remote:** scan a QR code. No app to install.
+- **Subtitles:** the ones a website has, in every language it has.
 - **Live captions:** translated into your language.
 - **Movie Night:** up to 12 people vote on what to watch.
 - **MCP:** control the TV from Claude Code, Codex, Antigravity or any MCP agent.

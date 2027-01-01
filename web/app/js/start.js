@@ -93,7 +93,11 @@ $("unbroke").onclick = () => {
   api("/api/carry", {});
 };
 $("toggle").onclick = $("small").onclick = () => run(now.state === "paused" ? "resume" : "pause");
-$("subs").onclick = () => run("subs", subsOn ? "off" : "on");
+$("subs").onclick = () => {
+  if (now.tracks?.length < 2) return run("subs", now.track ? "off" : "on");
+  languages();
+  $("words").showModal();
+};
 $("seek").oninput = e => {
   held = Date.now() + 8000;
   $("pos").textContent = clock(e.target.value);

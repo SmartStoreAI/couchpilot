@@ -21,7 +21,6 @@ const el = (tag, cls, text) => {
 let now = {},
   held = 0,
   busy = false,
-  subsOn = true,
   all = [],
   talk = { messages: [], busy: false },
   here = "remote",

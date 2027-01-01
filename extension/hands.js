@@ -21,7 +21,7 @@ globalThis.couchHands = (() => {
   const biggest = q =>
     [...document.querySelectorAll(q)].filter(seen).sort((a, b) => size(b) - size(a))[0];
   const PLAY =
-    '.vjs-big-play-button,.jw-icon-display,.jw-display-icon-container,.plyr__control--overlaid,.art-control-playAndPause,.art-state,.dplayer-play-icon,.mejs__overlay-button,.fp-play,.ytp-large-play-button,media-play-button,[class*="play-button" i],[class*="playbutton" i],[class*="btn-play" i],[class*="big-play" i],[id*="play-button" i],button[aria-label*="play" i],button[title*="play" i],button[aria-label*="phát" i],[role=button][aria-label*="play" i]';
+    '[class*="click-to-load" i],[class*="click-to-play" i],.vjs-big-play-button,.jw-icon-display,.jw-display-icon-container,.plyr__control--overlaid,.art-control-playAndPause,.art-state,.dplayer-play-icon,.mejs__overlay-button,.fp-play,.ytp-large-play-button,media-play-button,[class*="play-button" i],[class*="playbutton" i],[class*="btn-play" i],[class*="big-play" i],[id*="play-button" i],button[aria-label*="play" i],button[title*="play" i],button[aria-label*="phát" i],[role=button][aria-label*="play" i]';
   // Never pressed for the agent, whatever a page or a chat says.
   const NEVER =
     /delete|remove|\bbuy|\bpay|purchase|premium|subscri|upgrade|donat|\bsend|\bpost\b|submit|comment|confirm|sign ?(out|up|in)|log ?(out|in)|install|download|allow|xóa|xoá|mua|thanh toán|nạp|đăng (xuất|ký|nhập)|gửi|bình luận|xác nhận|tải/i;
@@ -49,8 +49,17 @@ globalThis.couchHands = (() => {
     }
     return true;
   };
+  // What the page only marks as something to press by the hand the mouse turns into, the biggest first: often a
+  // cover over the player.
+  const pointed = e => getComputedStyle(e).cursor === "pointer";
+  const covers = () =>
+    [...document.querySelectorAll("div,span,img,p")]
+      .filter(e => pointed(e) && !pointed(e.parentElement) && seen(e))
+      .sort((a, b) => size(b) - size(a))
+      .slice(0, 8);
   const buttons = () =>
     [
+      ...covers(),
       ...document.querySelectorAll(
         'button,[role=button],[role=tab],[role=option],[onclick],li[class*="server" i],[class*="server" i] a,[class*="episode" i] a,a[href="#"],a[href^="javascript:" i]',
       ),
@@ -172,6 +181,31 @@ globalThis.couchHands = (() => {
       );
       e.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
+    },
+    // The subtitles this frame's player has, as files of their own: named in the page, or fetched by its script.
+    words() {
+      const FILE = /\.(vtt|srt|ass|ssa)$/i,
+        found = new Map();
+      for (const t of document.querySelectorAll("track[src]"))
+        if (/^(subtitles|captions)?$/i.test(t.getAttribute("kind") || ""))
+          found.set(t.src, {
+            label: t.label,
+            lang: t.srclang,
+            shown: t.default || t.track?.mode === "showing",
+          });
+      for (const { name } of performance.getEntriesByType("resource"))
+        if (/^https?:/.test(name) && FILE.test(new URL(name).pathname) && !found.has(name))
+          found.set(name, {});
+      const frame = location.href;
+      return [...found].slice(0, 30).map(([url, about]) => ({ url, frame, ...about }));
+    },
+    // One of them: the page may read it where nobody else may. A very long one is too much for one message.
+    text(frame, url) {
+      if (frame !== location.href) return null;
+      return fetch(url, { signal: AbortSignal.timeout(4000) })
+        .then(r => (r.ok ? r.text() : null))
+        .then(t => (t && t.length < 3e5 ? t : null))
+        .catch(() => null);
     },
     // And presses Return there: in that very box, while it still holds the words. A form that sends something in is
     // submitted only when it says that it is for searching.

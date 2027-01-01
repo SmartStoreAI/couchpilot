@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from ...browser.sites import add_site, remove_site, saved_site, set_signed_in
 from ...cast import player
 from ...refusals import Refusal
+from ...videos import tracks
 from ...words import UNSAFE
 from ..app import App
 from ..routing import Reply, Request, get, post
@@ -101,5 +102,6 @@ def play_stream(app: App, request: Request) -> Any:
     title = UNSAFE.sub("", str(said.get("title") or ""))[:200]
     at = said.get("at")
     opts = {"at": int(at)} if isinstance(at, (int, float)) and at > 5 else {}
-    stream = {"headers": one_line, "title": title, "page": page}
+    words = [w for w in said.get("words") or [] if isinstance(w, dict)]
+    stream = {"headers": one_line, "title": title, "page": page, "tracks": tracks.ready(words)}
     return player.change("play", opts, url, app.link.get(), stream)

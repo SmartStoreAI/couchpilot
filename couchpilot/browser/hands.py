@@ -10,6 +10,7 @@ those is tried in turn, cheapest first, and the moment a stream shows up the res
 
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
@@ -20,6 +21,7 @@ from .bridge import GONE, Bridge
 from .sites import saved_site, set_signed_in
 
 TRIES = 8
+PASSES = 6  # seconds for a check that lets most browsers through by itself
 SCRIPT = settings.ROOT / "extension/hands.js"
 T = TypeVar("T")
 
@@ -73,11 +75,17 @@ class Tab:
             )
 
     def no_check(self) -> None:
-        """Refuses when the site wants to see a person first. That check is the person's to pass, never ours."""
-        try:
-            check = self.first("human")
-        except Refusal:  # an extension from before this question
-            check = False
+        """Refuses when the site wants to see a person first. That check is the person's to pass, never ours. Often the
+        site only takes a moment, and then shows its page to anyone who waited."""
+        end = time.time() + PASSES
+        while True:
+            try:
+                check = self.first("human")
+            except Refusal:  # an extension from before this question
+                check = False
+            if not check or time.time() > end:
+                break
+            time.sleep(0.5)
         if check:
             host = urlsplit(self.url).hostname
             problem = f"{host} is checking that a person is visiting"
@@ -103,6 +111,24 @@ class Tab:
             if time.time() > end:
                 return False
             time.sleep(0.25)
+
+    def words(self) -> list[dict]:
+        """The subtitles the page has as files of their own, for videos/tracks.py."""
+        try:
+            frames = self.run("words", everywhere=True)
+        except Refusal:  # an extension from before, or a page on its way out
+            return []
+        found = [one for frame in frames if isinstance(frame, list) for one in frame]
+
+        def with_text(one: dict) -> dict:
+            try:
+                given = self.run("text", one.get("frame"), one.get("url"), everywhere=True)
+            except Refusal:
+                given = []
+            return {**one, "text": next((t for t in given if isinstance(t, str)), None)}
+
+        with ThreadPoolExecutor(4) as pool:
+            return list(pool.map(with_text, found))
 
     def buttons(self) -> str:
         """What the agent needs to try again: the buttons a person would see."""
@@ -226,7 +252,7 @@ def play(
             tab.signed_in(no_video=True)
             raise Refusal("no_stream", "No video started on that page", tab.buttons())
         time.sleep(1.2)  # the page's other streams, so the main one can be told from an advert
-        return tab.do("streams")
+        return {**tab.do("streams"), "words": tab.words()}
 
     return in_tab(bridge, url, playing, player=True)
 

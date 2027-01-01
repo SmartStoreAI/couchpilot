@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 from .. import journal, settings
 from ..cast.tv import Stream
 from ..refusals import Refusal
+from ..videos import tracks
 from ..videos.probe import tool
 from ..words import clock, complain
 from .bridge import Bridge
@@ -40,7 +41,7 @@ AHEAD, REST = (
     900,
     60,
 )  # pieces taken before the TV has come to them; then the page's player waits for so many
-BEHIND = 300  # pieces kept once the TV has had them, for skipping back
+BEHIND = 900  # pieces kept once the TV has had them, for skipping back
 SHORT = 0.5  # seconds left off the end: a player that comes to it may open the next page
 HOLD = 18  # seconds a request waits before it is told to ask again
 LOADING = 25  # seconds a page gets to show its video
@@ -48,6 +49,7 @@ AGAIN = 8  # and this long when it had been playing there, before the page is op
 SHARP = 6  # seconds more, for it to know how sharp that is
 LEFT = 60  # seconds the TV shows something else before the tab is closed
 OFF = 3600  # the same, while the TV cannot be asked
+KEPT = 1800  # seconds the pieces stay when the TV has left, so that going back is instant
 LOST = 60  # seconds the page may fail, and be opened again, before this gives up
 FUTILE = 5  # and this often its player may stop with nothing to show for it
 A_WHILE = 60  # an unused tab is spoken to this often, or the extension takes it for a forgotten one
@@ -79,7 +81,11 @@ class Showing:
         self.asked, self.at_tv = time.time(), 0  # when the TV last wanted a piece, and which
         self.full = False  # the reserve: the page's player rests until some of it is used
         self.futile = 0  # times the player stopped without having given a piece
+        self.asleep = False  # the TV has left: the tab is closed, the pieces are still here
+        self.sound = False  # the pieces so far have some
+        self.silent: int | None = None  # the piece that came without, and was taken again for it
         self.pieces = folder() / secrets.token_hex(6)
+        self.stream: Stream = {}  # what open() gave
 
     # --- the page ---
     def open(self) -> Stream:
@@ -103,6 +109,9 @@ class Showing:
             "tape": True,
         }
         about = {"title": film["title"], "page": self.url, "found": found}
+        about["tracks"] = tracks.ready(
+            self.tab.words()
+        )  # what its player draws over the film is not in the film
         return {"url": self.address, "headers": {}, **about}
 
     def open_tab(self) -> dict:
@@ -189,7 +198,7 @@ class Showing:
                     self.begin(move)
                 elif self.taking:
                     self.take()
-                elif time.time() - spoken > A_WHILE:
+                elif time.time() - spoken > A_WHILE and not self.asleep:
                     self.still_there()
                 if move is not None or self.taking or time.time() - spoken > A_WHILE:
                     spoken = time.time()
@@ -213,15 +222,40 @@ class Showing:
                 try:
                     if self.wanted() or looked - self.asked < LEFT:
                         on = looked
-                    self.over |= looked - on > LEFT
+                    away = looked - on
                 except Refusal:
-                    self.over |= looked - on > OFF
+                    away = looked - on - OFF
+                self.over |= away > KEPT
+                if away > LEFT:
+                    self.sleep()
+                elif self.asleep and looked - self.asked < LEFT:
+                    self.get_ahead()
             time.sleep(0.3)
         self.close()
+
+    def missing(self) -> int | None:
+        """The first piece from where the TV is that has yet to be taken. None: the rest of the film is here."""
+        with self.changed:
+            here = self.ready.keys() | self.empty
+            return next((n for n in range(self.at_tv, self.count) if n not in here), None)
+
+    def get_ahead(self) -> None:
+        """Takes what is still missing before the TV asks for it."""
+        first = self.missing()
+        with self.changed:
+            if first is not None and self.move is None and not self.taking:
+                self.move, self.jumped = first, False
+
+    def sleep(self) -> None:
+        if not self.asleep:
+            self.asleep = True
+            self.stop_taking()
+            self.close_tab()
 
     def begin(self, first: int) -> None:
         """Moves the page's player to a piece, and takes what it shows from there."""
         self.stop_taking()
+        self.asleep = False
         if not self.still_there():
             self.find_again()
         self.runs += 1
@@ -293,12 +327,15 @@ class Showing:
         if done:
             self.stop_taking(finish=True)
         pieces = sorted(int(p.stem) for p in self.into.glob("*.ts"))
+        whole = pieces if done else pieces[:-1]  # the last is still being written
+        fresh = [n for n in whole if self.ready.get(n) != self.into / f"{n}.ts"]
+        lost = self.without_sound(fresh[:-1] if done else fresh)
+        if lost is not None:
+            fresh, done = [n for n in fresh if n < lost], False
         with self.changed:
-            for n in pieces if done else pieces[:-1]:  # the last is still being written
+            for n in fresh:
                 piece = self.into / f"{n}.ts"
                 before = self.ready.get(n)
-                if before == piece:
-                    continue
                 if before:  # from an earlier run
                     before.unlink(missing_ok=True)
                 self.ready[n] = piece
@@ -307,7 +344,25 @@ class Showing:
             self.ended = done
             if done:
                 self.empty |= set(range(self.head, self.count)) - set(self.ready)
+            if lost is not None and self.move is None:
+                self.move, self.head, self.jumped = lost, lost, False
             self.changed.notify_all()
+        if lost is not None:
+            journal.event("stream", f"the sound stopped at {clock(lost * PIECE)}: taken again")
+            self.close_tab()  # only a page opened afresh is sure to have it again
+
+    def without_sound(self, pieces: list[int]) -> int | None:
+        """The first piece that has lost the sound the film had: a TV stops every few seconds to wait for it. Each is
+        taken again once; if it is silent then too, that is how the film is."""
+        for n in pieces:
+            if sounds(self.into / f"{n}.ts"):
+                self.sound = True
+            elif self.sound and n != self.silent:
+                self.silent = n
+                return n
+            else:
+                self.sound = False
+        return None
 
     def stop_taking(self, finish: bool = False) -> None:
         if self.taking and self.taking.stdin:
@@ -385,6 +440,13 @@ class Showing:
                 waited = True
                 self.changed.wait(left)
         return None
+
+
+def sounds(piece: Path) -> bool:
+    """Is there sound for at least half of it? Silence counts: that is sound too."""
+    look = (tool("ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries", "packet=size")
+    said = subprocess.run([*look, "-of", "csv=p=0", str(piece)], capture_output=True, check=False)
+    return len(said.stdout.split()) > PIECE * 48000 / 1024 / 2
 
 
 def evenly(fps: float) -> str:

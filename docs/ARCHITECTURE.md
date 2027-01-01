@@ -62,7 +62,7 @@ Errors raise a `Refusal` with a code, a message and a next step. The shell, the 
 | --- | --- |
 | `couchpilot/cli/` | The `tv` command. `grammar.py` holds every command as data; parsing, help and `--json` come from it. |
 | `couchpilot/cast/` | Playback: connection, commands, keeper, file server, web video relay. |
-| `couchpilot/videos/` | Local files: search, probing, subtitles, next episode, saved positions. |
+| `couchpilot/videos/` | Local files: search, probing, subtitles, next episode, saved positions. `tracks.py`: a website's subtitles, found in its page or its stream. |
 | `couchpilot/control/` | TV control: remote keys, pairing, power, picture, apps. |
 | `couchpilot/libraries/` | Jellyfin, Plex and the Internet Archive behind one interface. |
 | `couchpilot/catalogue/` | Titles and covers from public catalogues. |
